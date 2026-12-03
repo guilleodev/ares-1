@@ -1,4 +1,4 @@
-# Base ARES-1: descripción general
+# BASE-01: Descripción general de la base ARES-1
 
 Base permanente situada en Arcadia Planitia (Marte). Año actual: 2061. Tripulación: 6 personas.
 La comunicación con la Tierra tiene entre 4 y 24 minutos de retardo en cada sentido, por lo que las emergencias se resuelven en la base con ayuda de ARES, la IA de a bordo.

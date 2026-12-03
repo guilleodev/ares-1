@@ -3,7 +3,7 @@
 
 Día tranquilo. Baterías al 93 %, reserva de agua 3350 L, presión 70 kPa en todos los módulos.
 
-## Inventario de repuestos a fecha de hoy
+## Inventario de repuestos a 2 de marzo de 2061
 | Referencia | Unidades |
 |---|---|
 | SEL-B2 | 6 |

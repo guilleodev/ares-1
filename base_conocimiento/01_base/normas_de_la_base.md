@@ -1,4 +1,4 @@
-# Normas de la base ARES-1
+# BASE-02: Normas de la base ARES-1
 
 1. La seguridad de la tripulación está por encima del equipo y de los experimentos.
 2. Nadie entra solo en un módulo en estado rojo.

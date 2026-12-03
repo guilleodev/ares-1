@@ -20,4 +20,4 @@ Brecha de tipo C, presión que alcanzará 50 kPa en menos de 10 minutos, incendi
 - Si se aísla M-07, los repuestos quedan inaccesibles sin traje.
 
 ## Documentos relacionados
-Descripción de la base, MAN-02, MAN-06.
+BASE-01, MAN-02, MAN-06.
