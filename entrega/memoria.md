@@ -14,6 +14,12 @@ Documentar ARES-1, una base marciana ficticia, y preparar una IA de a bordo que 
 
 La entrega reúne la base de conocimiento y el prompt del sistema. La configuración documentada pide a ARES responder en español, citar los documentos consultados y reconocer cuándo la información disponible no basta. No se incluyen métricas ni resultados de pruebas funcionales.
 
+## Trabajo pendiente
+
+- [ ] Hacer capturas de todo el proceso de conexión entre TextGen, Open WebUI y la colección de conocimiento.
+- [ ] Hacer preguntas de prueba y capturar las respuestas para demostrar que el modelo funciona con RAG y cita sus fuentes.
+- [ ] Añadir una base de datos y conectarla también al RAG.
+
 ## Capturas
 
 La captura de la carga del modelo está en [capturas/](capturas/). El prompt usado se puede consultar en [prompt_ares.md](../openwebui/prompt_ares.md).
