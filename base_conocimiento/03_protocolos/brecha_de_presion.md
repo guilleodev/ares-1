@@ -14,7 +14,7 @@ El que falte para llegar a 50 kPa: (presión actual - 50) / caída en kPa por mi
 3. Calcular el tiempo disponible.
 4. Si quedan menos de 10 minutos, cerrar compuertas y aplicar P-06.
 5. Localizar la fuga con el detector ultrasónico.
-6. Clasificar la brecha (A, B o C) según MAN-02. Si es de tipo C, cerrar compuertas y aplicar P-06..
+6. Clasificar la brecha (A, B o C) según MAN-02. Si es de tipo C, cerrar compuertas y aplicar P-06.
 7. Comprobar existencias y recoger repuestos en M-07.
 8. Reparar en parejas y esperar 6 minutos de curado.
 9. Comprobar que la presión se mantiene durante 15 minutos y represurizar.
