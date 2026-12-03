@@ -3,11 +3,14 @@
 Ubicación principal: M-05.
 
 ## Atmósfera de la base
+
+Los límites nominales incluyen sus extremos. Todo valor fuera del rango nominal es ámbar, salvo que alcance un límite rojo; si coinciden varios estados, prevalece el más grave. No se ha definido un umbral rojo superior para el O2.
+
 | Parámetro | Nominal | Ámbar | Rojo |
 |---|---|---|---|
-| Presión parcial de O2 (kPa) | 19 a 23 | menor de 19 | menor de 16 |
-| Presión parcial de CO2 (kPa) | hasta 0,7 | mayor de 0,7 | mayor de 1,0 |
-| Temperatura (°C) | 18 a 24 | menor de 15 o mayor de 28 | menor de 10 o mayor de 32 |
+| Presión parcial de O2 (kPa) | 19 a 23 (incluidos) | desde 16 y menor de 19; mayor de 23 | menor de 16 |
+| Presión parcial de CO2 (kPa) | hasta 0,7 (incluido) | mayor de 0,7 y hasta 1,0 | mayor de 1,0 |
+| Temperatura (°C) | 18 a 24 (incluidos) | desde 10 y menor de 18; mayor de 24 y hasta 32 | menor de 10 o mayor de 32 |
 
 ## Generador de oxígeno GOX-1
 Produce oxígeno por electrólisis del agua. Componentes reemplazables:
