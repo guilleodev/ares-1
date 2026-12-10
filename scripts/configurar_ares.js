@@ -155,20 +155,30 @@ async function quitarTareasExtra() {
   console.log('Tareas extra desactivadas (títulos, etiquetas, sugerencias, consulta de búsqueda)');
 }
 
-// Búsqueda híbrida dando prioridad a las palabras exactas: con el peso repartido no aparecía
-// el recuento de repuestos al preguntar por códigos como FIL-C3
-async function busquedaHibrida() {
+// Troceado y búsqueda del RAG. Mismos valores que docker-compose.yml, para que lleguen también
+// a instalaciones ya existentes. Al cambiar el troceado hay que reindexar (--reindexar).
+async function ajustarRag() {
   await api('/api/v1/retrieval/config/update', {
     metodo: 'POST',
-    json: { ENABLE_RAG_HYBRID_SEARCH: true, TOP_K: 15, TOP_K_RERANKER: 15, HYBRID_BM25_WEIGHT: 1 },
+    json: {
+      ENABLE_MARKDOWN_HEADER_TEXT_SPLITTER: false,
+      CHUNK_SIZE: 2000,
+      CHUNK_OVERLAP: 200,
+      ENABLE_RAG_HYBRID_SEARCH: true,
+      HYBRID_BM25_WEIGHT: 0.5,
+      TOP_K: 10,
+      TOP_K_RERANKER: 10,
+    },
   });
-  console.log('Búsqueda híbrida activada');
+  console.log('Troceado y búsqueda híbrida ajustados');
 }
 
 async function main() {
   if (!CLAVE) {
     throw new Error('Falta OWUI_KEY. Genera una clave en Open WebUI (Ajustes -> Cuenta) y ponla en el fichero .env');
   }
+
+  await ajustarRag(); // antes de subir documentos
 
   let coleccion = await buscarColeccion();
   if (!coleccion) {
@@ -182,7 +192,6 @@ async function main() {
   await sincronizarDocumentos(coleccion);
   await configurarModelo(coleccion);
   await quitarTareasExtra();
-  await busquedaHibrida();
 
   if (process.argv.includes('--reindexar')) {
     console.log('Reindexando todas las colecciones...');
