@@ -125,11 +125,44 @@ async function configurarModelo(coleccion) {
       knowledge: [{ id: coleccion.id, name: COLECCION, description: coleccion.description, type: 'collection' }],
     },
     // "legacy": Open WebUI busca siempre en la colección antes de llamar al modelo
-    params: { ...actual?.params, system: leerPrompt(), function_calling: 'legacy' },
+    // enable_thinking false: sin razonamiento previo, imprescindible para conversar por voz
+    params: {
+      ...actual?.params,
+      system: leerPrompt(),
+      function_calling: 'legacy',
+      custom_params: { ...actual?.params?.custom_params, enable_thinking: false },
+    },
     is_active: true,
   };
   await api(actual ? '/api/v1/models/model/update' : '/api/v1/models/create', { metodo: 'POST', json: ficha });
   console.log(`Modelo ARES ${actual ? 'actualizado' : 'creado'} sobre ${base}`);
+}
+
+// Open WebUI hace llamadas extra al modelo (títulos, sugerencias...) que retrasan las respuestas
+async function quitarTareasExtra() {
+  const actual = await api('/api/v1/tasks/config');
+  await api('/api/v1/tasks/config/update', {
+    metodo: 'POST',
+    json: {
+      ...actual,
+      ENABLE_TITLE_GENERATION: false,
+      ENABLE_TAGS_GENERATION: false,
+      ENABLE_FOLLOW_UP_GENERATION: false,
+      ENABLE_AUTOCOMPLETE_GENERATION: false,
+      ENABLE_RETRIEVAL_QUERY_GENERATION: false,
+    },
+  });
+  console.log('Tareas extra desactivadas (títulos, etiquetas, sugerencias, consulta de búsqueda)');
+}
+
+// Búsqueda híbrida dando prioridad a las palabras exactas: con el peso repartido no aparecía
+// el recuento de repuestos al preguntar por códigos como FIL-C3
+async function busquedaHibrida() {
+  await api('/api/v1/retrieval/config/update', {
+    metodo: 'POST',
+    json: { ENABLE_RAG_HYBRID_SEARCH: true, TOP_K: 15, TOP_K_RERANKER: 15, HYBRID_BM25_WEIGHT: 1 },
+  });
+  console.log('Búsqueda híbrida activada');
 }
 
 async function main() {
@@ -148,6 +181,8 @@ async function main() {
 
   await sincronizarDocumentos(coleccion);
   await configurarModelo(coleccion);
+  await quitarTareasExtra();
+  await busquedaHibrida();
 
   if (process.argv.includes('--reindexar')) {
     console.log('Reindexando todas las colecciones...');

@@ -31,6 +31,47 @@ services:
       ENABLE_API_KEYS: "true"
       # Embeddings multilingües para documentos en español
       RAG_EMBEDDING_MODEL: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+      # Búsqueda por significado y por palabras exactas (códigos de repuestos)
+      ENABLE_RAG_HYBRID_SEARCH: "true"
+      RAG_TOP_K: "15"
+      RAG_TOP_K_RERANKER: "15"
+      RAG_HYBRID_BM25_WEIGHT: "1"
+      # Sin llamadas extra al modelo, para responder antes
+      ENABLE_TITLE_GENERATION: "false"
+      ENABLE_TAGS_GENERATION: "false"
+      ENABLE_FOLLOW_UP_GENERATION: "false"
+      ENABLE_RETRIEVAL_QUERY_GENERATION: "false"
+      # Voz a texto: Whisper incluido en Open WebUI
+      WHISPER_MODEL: small
+      WHISPER_LANGUAGE: es
+      # Texto a voz: Kokoro
+      AUDIO_TTS_ENGINE: openai
+      AUDIO_TTS_OPENAI_API_BASE_URL: http://kokoro:8880/v1
+      AUDIO_TTS_OPENAI_API_KEY: not-needed
+      AUDIO_TTS_MODEL: kokoro
+      AUDIO_TTS_VOICE: ${VOZ_ARES:-em_alex}
+
+  # Motor de voz, en CPU para dejar la gráfica al modelo de lenguaje
+  kokoro:
+    image: ghcr.io/remsky/kokoro-fastapi-cpu:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8880:8880"
+
+  # Aplica la voz en una instalación ya existente y la prueba:
+  # docker compose run --rm configurar-voz
+  configurar-voz:
+    image: node:22-alpine
+    profiles: [herramientas]
+    depends_on: [open-webui, kokoro]
+    working_dir: /proyecto
+    volumes:
+      - ./voz:/proyecto/voz:ro
+    environment:
+      OWUI_URL: http://open-webui:8080
+      OWUI_KEY: ${OWUI_KEY:-}
+      VOZ_ARES: ${VOZ_ARES:-em_alex}
+    entrypoint: [node, voz/configurar_voz.js]
 
   # Tarea puntual, no se levanta con "up": docker compose run --rm configurar
   configurar:

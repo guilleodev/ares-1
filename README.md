@@ -34,6 +34,20 @@ El paso 4 crea la colección **ARES-1** con todos los documentos de `base_conoci
 
 Repítelo cada vez que cambien los documentos o el prompt: solo sube lo nuevo o modificado. No borra de la colección los documentos que quites del repositorio.
 
+### Voz
+
+`docker compose up -d` levanta también Kokoro (texto a voz). Whisper (voz a texto) viene dentro de Open WebUI. Ambos usan la CPU.
+
+Con la clave ya puesta en `.env`, ejecuta `docker compose run --rm configurar-voz`: aplica la configuración y la prueba sin micrófono. La primera vez tarda más porque descarga el modelo de Whisper. Para hablar con ARES, abre un chat con ese modelo en Open WebUI y pulsa el botón de modo de voz.
+
+La voz se cambia con `VOZ_ARES` en `.env` (`em_alex` o `ef_dora`).
+
+Para que la conversación sea fluida, usa un modelo pequeño (probado con `Qwen3.5-4B-Q4_K_M.gguf`). `docker compose run --rm configurar` deja ARES sin razonamiento, con búsqueda híbrida y sin las llamadas extra de Open WebUI (títulos, etiquetas, sugerencias). Para medir los tiempos:
+
+```bash
+docker compose run --rm --entrypoint node configurar-voz voz/medir.js "¿Cuántos filtros FIL-C3 quedan?"
+```
+
 ### Si ya tenías Open WebUI creado con `docker run`
 
 Quita el contenedor antiguo antes de arrancar. Los datos se conservan, porque están en el volumen `open-webui`:
