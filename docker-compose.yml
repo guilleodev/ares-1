@@ -1,0 +1,53 @@
+name: ares-1
+
+# El modelo de lenguaje NO se levanta aquí: cada persona usa su programa
+# (TextGen, Ollama, LM Studio...) en su equipo. Ver .env.example.
+#
+# Open WebUI guarda los ajustes en su base de datos la primera vez que arranca.
+# En una instalación que ya existe, lo guardado manda sobre estas variables.
+
+services:
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:v0.13.5
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${OPENWEBUI_PORT:-3000}:8080"
+    volumes:
+      - open-webui:/app/backend/data
+    extra_hosts:
+      # Necesario en Linux; Docker Desktop ya lo resuelve.
+      - "host.docker.internal:host-gateway"
+    environment:
+      # Activa la documentación de la API en /docs
+      ENV: dev
+      # Guarda la clave de sesión en el volumen para no perderla al recrear el contenedor
+      WEBUI_SECRET_KEY_FILE: /app/backend/data/.webui_secret_key
+      # Conexión con el modelo (API compatible con OpenAI)
+      ENABLE_OLLAMA_API: "false"
+      OPENAI_API_BASE_URLS: ${LLM_BASE_URL:-http://host.docker.internal:5000/v1}
+      OPENAI_API_KEYS: ${LLM_API_KEY:-}
+      OPENAI_API_CONFIGS: '{"0":{"enable":true,"connection_type":"external","auth_type":"bearer","headers":{"Host":"${LLM_HOST_HEADER:-127.0.0.1:5000}"}}}'
+      # Permite crear claves de API (las usan la web y la voz)
+      ENABLE_API_KEYS: "true"
+      # Embeddings multilingües para documentos en español
+      RAG_EMBEDDING_MODEL: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+
+  # Tarea puntual, no se levanta con "up": docker compose run --rm configurar
+  configurar:
+    image: node:22-alpine
+    profiles: [herramientas]
+    depends_on: [open-webui]
+    working_dir: /proyecto
+    volumes:
+      - ./scripts:/proyecto/scripts:ro
+      - ./base_conocimiento:/proyecto/base_conocimiento:ro
+      - ./openwebui:/proyecto/openwebui:ro
+    environment:
+      OWUI_URL: http://open-webui:8080
+      OWUI_KEY: ${OWUI_KEY:-}
+      MODELO_BASE: ${MODELO_BASE:-}
+    entrypoint: [node, scripts/configurar_ares.js]
+
+volumes:
+  open-webui:
+    name: ${OPENWEBUI_VOLUME:-open-webui}
