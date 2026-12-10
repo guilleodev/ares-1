@@ -1,16 +1,19 @@
 # Ares-1
 
+IA de a bordo de una base marciana ficticia: un modelo servido con TextGen, un RAG en Open WebUI con la documentación de la base y una consola web con voz. La explicación del ejercicio está en [entrega/memoria.md](entrega/memoria.md).
+
 ## Estructura
 
 - `app/`: consola de a bordo ARES-1, la aplicación web que usa la API de Open WebUI (ver [app/README.md](app/README.md)).
 - `base_conocimiento/`: documentos de la base Ares-1 que utiliza el modelo (descripción de la base, manuales, protocolos, guía médica y bitácoras).
+- `arrancar.bat`: arranque de todo el proyecto con doble clic.
 - `docs/`: guiones de las prácticas y material de referencia.
   - `chatbot-rag-laboratorio/`: web de ejemplo con un chatbot que consulta el RAG, copiada de [LuisJoseSanchez/chatbot-rag-laboratorio](https://github.com/LuisJoseSanchez/chatbot-rag-laboratorio) (commit `b9a8d96`).
   - `guion_practica_rag_openwebui_v04.pdf`: creación de un RAG con Open WebUI y TextGen.
   - `guion_practica_openwebui_api_v03.pdf`: acceso al RAG de Open WebUI mediante API.
 - `openwebui/`: configuración de Open WebUI (`prompt_ares.md`: system prompt del modelo ARES).
 - `voz/`: conversación por voz de la web y scripts para configurar y medir la voz.
-- `scripts/`: `configurar_ares.js` crea la colección y el modelo en Open WebUI.
+- `scripts/`: `configurar_ares.js` crea la colección y el modelo en Open WebUI; `arrancar.ps1` es el arranque que lanza `arrancar.bat`.
 - `entrega/`: documentación del ejercicio.
   - `memoria.md`: explicación del ejercicio.
   - `capturas/`: capturas de pantalla.
@@ -72,12 +75,12 @@ docker compose up -d
 
 Los ajustes ya guardados mandan sobre los del Compose. Si quieres los embeddings multilingües, cámbialos en **Panel de administración → Ajustes → Documentos** y reindexa con `docker compose run --rm configurar --reindexar`.
 
-## Consola sin Docker
-
-Para probar la interfaz sin Open WebUI, ejecuta `node server.js` dentro de `app/` (Node 18 o superior) con `MOCK=1`: responde con ejemplos fijos. Los detalles están en [app/README.md](app/README.md).
-
-### Hablar con ARES desde la web
+## Hablar con ARES desde la web
 
 Pulsa **VOZ** y permite el micrófono. Habla con normalidad: al quedarte en silencio un momento, la pregunta se envía y ARES contesta en voz alta. El panel indica si está escuchando, pensando o hablando. Mientras habla, el micrófono está en pausa; para cortarle usa **INTERRUMPIR** o la tecla Esc, y **COLGAR** para terminar.
 
 Requiere Kokoro en marcha y la voz configurada (`arrancar.bat` lo hace; ver **Voz** más arriba). El micrófono solo funciona abriendo la web en `localhost`. El código está en `voz/`: `voz.js` (navegador) y `voz-server.js` (servidor). No está disponible en modo simulado.
+
+## Consola sin Docker
+
+Para probar la interfaz sin Open WebUI, ejecuta `node server.js` dentro de `app/` (Node 18 o superior) con `MOCK=1`: responde con ejemplos fijos. Los detalles están en [app/README.md](app/README.md).

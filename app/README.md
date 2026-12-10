@@ -8,6 +8,9 @@ Aplicación web que usa la **API de Open WebUI** para hablar con el modelo ARES 
 
 ## Requisitos
 
+Lo normal es no arrancarla a mano: `arrancar.bat` o `docker compose up -d` (en la raíz del repositorio) la levantan en http://localhost:8080 con la clave del `.env` de la raíz. Lo que sigue sirve para arrancarla fuera de Docker.
+
+
 - Node.js 18 o superior (usa `fetch` nativo).
 - Open WebUI arrancado, con el modelo ARES creado (modelo base de TextGen + system prompt de `openwebui/prompt_ares.md`) y la colección ARES-1 cargada.
 

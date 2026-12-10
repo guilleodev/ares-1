@@ -1,6 +1,6 @@
 # System prompt del modelo ARES
 
-Este es el texto que se pega en Open WebUI, en **Espacio de trabajo → Modelos → ARES → System Prompt**. El modelo ARES usa como base el modelo servido desde TextGen y tiene adjunta la colección de conocimiento **ARES-1** (todos los ficheros de `base_conocimiento/`).
+Este es el texto del campo **Espacio de trabajo → Modelos → ARES → System Prompt** de Open WebUI. No hace falta pegarlo a mano: `scripts/configurar_ares.js` (y por tanto `arrancar.bat`) lo copia de este bloque. El modelo ARES usa como base el modelo servido desde TextGen y tiene adjunta la colección de conocimiento **ARES-1** (todos los ficheros de `base_conocimiento/`).
 
 No se sube a la colección: es configuración del modelo, no conocimiento de la base.
 
