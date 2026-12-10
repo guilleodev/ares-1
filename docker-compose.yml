@@ -27,6 +27,8 @@ services:
       OPENAI_API_BASE_URLS: ${LLM_BASE_URL:-http://host.docker.internal:5000/v1}
       OPENAI_API_KEYS: ${LLM_API_KEY:-}
       OPENAI_API_CONFIGS: '{"0":{"enable":true,"connection_type":"external","auth_type":"bearer","headers":{"Host":"${LLM_HOST_HEADER:-127.0.0.1:5000}"}}}'
+      # false = sin login. Solo vale en una instalación nueva, sin usuarios
+      WEBUI_AUTH: ${WEBUI_AUTH:-true}
       # Permite crear claves de API (las usan la web y la voz)
       ENABLE_API_KEYS: "true"
       # Embeddings multilingües para documentos en español
@@ -76,6 +78,25 @@ services:
       OWUI_KEY: ${OWUI_KEY:-}
       VOZ_ARES: ${VOZ_ARES:-em_alex}
     entrypoint: [node, voz/configurar_voz.js]
+
+  # Consola de a bordo (app/). Usa la misma clave que "configurar".
+  app:
+    image: node:22-alpine
+    restart: unless-stopped
+    depends_on: [open-webui]
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    volumes:
+      - ./app/server.js:/app/server.js:ro
+      - ./app/index.html:/app/index.html:ro
+      # server.js carga el módulo de voz desde ../voz
+      - ./voz:/voz:ro
+    environment:
+      OPENWEBUI_URL: http://open-webui:8080
+      API_KEY: ${OWUI_KEY:-}
+      MODEL: ares
+      MOCK: ${MOCK:-0}
+    command: [node, /app/server.js]
 
   # Tarea puntual, no se levanta con "up": docker compose run --rm configurar
   configurar:

@@ -15,24 +15,34 @@
   - `memoria.md`: explicación del ejercicio.
   - `capturas/`: capturas de pantalla.
 
+## Arranque rápido (Windows)
+
+Haz doble clic en `arrancar.bat`. Levanta Open WebUI, la voz y la consola, configura ARES y abre http://localhost:8080.
+
+- Si pones `TEXTGEN_DIR` y `TEXTGEN_MODELO` en `.env`, también abre TextGen. Si no, ábrelo antes con la API activada y un modelo cargado.
+- Con `WEBUI_AUTH=false` y un `OPENWEBUI_VOLUME` nuevo no hay que crear cuenta ni copiar claves. Si no, la primera vez te pide la clave de API de Open WebUI.
+
 ## Arranque con Docker
 
-Docker levanta Open WebUI. El modelo se ejecuta fuera, en el programa que prefieras (TextGen, Ollama, LM Studio...), con su API compatible con OpenAI activada.
+Docker levanta Open WebUI, Kokoro (voz) y la consola de a bordo. El modelo se ejecuta fuera, en el programa que prefieras (TextGen, Ollama, LM Studio...), con su API compatible con OpenAI activada.
+
+Cada día:
 
 1. Abre tu programa y carga un modelo.
-2. Si no usas TextGen en el puerto 5000, copia `.env.example` como `.env` y cambia la dirección.
-3. Ejecuta `docker compose up -d` y abre http://localhost:3000. El primer arranque tarda unos minutos porque descarga el modelo de embeddings.
+2. Ejecuta `docker compose up -d`.
+3. Abre la consola en http://localhost:8080 (Open WebUI está en http://localhost:3000).
 
 Para pararlo: `docker compose down`. No añadas `-v`, que borra cuentas y documentos.
 
 ### Primera vez
 
-1. Crea la cuenta de administración.
-2. En **Ajustes → Cuenta → Claves de API**, genera tu clave.
-3. Copia `.env.example` como `.env` y pega la clave en `OWUI_KEY`. No subas ni compartas ese fichero.
-4. Ejecuta `docker compose run --rm configurar`.
+1. Copia `.env.example` como `.env`. Si no usas TextGen en el puerto 5000, cambia la dirección.
+2. Ejecuta `docker compose up -d` y abre http://localhost:3000. Tarda unos minutos porque descarga el modelo de embeddings.
+3. Crea la cuenta de administración y, en **Ajustes → Cuenta → Claves de API**, genera tu clave.
+4. Pega la clave en `OWUI_KEY`, dentro del `.env`. No subas ni compartas ese fichero.
+5. Ejecuta `docker compose run --rm configurar` y después `docker compose up -d` para que la consola reciba la clave.
 
-El paso 4 crea la colección **ARES-1** con todos los documentos de `base_conocimiento/` y el modelo **ARES** con el prompt de [openwebui/prompt_ares.md](openwebui/prompt_ares.md). Si tienes varios modelos cargados, indica cuál en `MODELO_BASE`.
+`configurar` crea la colección **ARES-1** con todos los documentos de `base_conocimiento/` y el modelo **ARES** con el prompt de [openwebui/prompt_ares.md](openwebui/prompt_ares.md). Si tienes varios modelos cargados, indica cuál en `MODELO_BASE`.
 
 Repítelo cada vez que cambien los documentos o el prompt: solo sube lo nuevo o modificado. No borra de la colección los documentos que quites del repositorio.
 
@@ -62,17 +72,12 @@ docker compose up -d
 
 Los ajustes ya guardados mandan sobre los del Compose. Si quieres los embeddings multilingües, cámbialos en **Panel de administración → Ajustes → Documentos** y reindexa con `docker compose run --rm configurar --reindexar`.
 
-## Consola de a bordo (aplicación web)
+## Consola sin Docker
 
-Con Open WebUI configurado, la consola se arranca desde `app/`:
-
-1. Copia `app/.env.example` como `app/.env` y rellena `API_KEY`, `COLLECTION_ID` y `MODEL` (el modelo `ares`).
-2. Ejecuta `node server.js` dentro de `app/` (Node 18 o superior) y abre http://localhost:8080.
+Para probar la interfaz sin Open WebUI, ejecuta `node server.js` dentro de `app/` (Node 18 o superior) con `MOCK=1`: responde con ejemplos fijos. Los detalles están en [app/README.md](app/README.md).
 
 ### Hablar con ARES desde la web
 
 Pulsa **VOZ** y permite el micrófono. Habla con normalidad: al quedarte en silencio un momento, la pregunta se envía y ARES contesta en voz alta. El panel indica si está escuchando, pensando o hablando. Mientras habla, el micrófono está en pausa; para cortarle usa **INTERRUMPIR** o la tecla Esc, y **COLGAR** para terminar.
 
-Requiere Kokoro en marcha y la voz configurada (ver **Voz** más arriba). El micrófono solo funciona abriendo la web en `localhost`. El código está en `voz/`: `voz.js` (navegador) y `voz-server.js` (servidor). No está disponible en modo simulado.
-
-Para probar la interfaz sin Open WebUI, arráncala con `MOCK=1 node server.js`: responde con ejemplos fijos. Los detalles están en [app/README.md](app/README.md).
+Requiere Kokoro en marcha y la voz configurada (`arrancar.bat` lo hace; ver **Voz** más arriba). El micrófono solo funciona abriendo la web en `localhost`. El código está en `voz/`: `voz.js` (navegador) y `voz-server.js` (servidor). No está disponible en modo simulado.
