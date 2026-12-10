@@ -26,6 +26,9 @@ const MOCK = process.env.MOCK === '1' || process.env.MOCK === 'true';
 
 const INDEX_FILE = path.join(__dirname, 'index.html');
 
+// Módulo de voz (carpeta voz/)
+const voz = require('../voz/voz-server')({ url: OPENWEBUI_URL, apiKey: API_KEY });
+
 // ---------- Utilidades ----------
 function sendJson(res, status, data) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -83,6 +86,53 @@ async function askOpenWebUI(messages) {
   const data = JSON.parse(text);
   const content = data.choices?.[0]?.message?.content ?? '';
   return { answer: stripThinking(content), sources: extractSources(data) };
+}
+
+// ---------- Llamada en streaming ----------
+// Responde al navegador con una línea JSON por evento:
+// {"delta": "..."} por cada trozo, {"done": true, "answer", "sources"} al final, o {"error": "..."}
+async function streamOpenWebUI(messages, res) {
+  // Si el navegador corta la petición, se corta también la generación
+  const abort = new AbortController();
+  res.on('close', () => abort.abort());
+
+  const payload = { model: MODEL, messages, stream: true, params: { function_calling: 'legacy' } };
+  if (COLLECTION_ID) payload.files = [{ type: 'collection', id: COLLECTION_ID }];
+
+  const r = await fetch(`${OPENWEBUI_URL}/api/chat/completions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${API_KEY}` },
+    body: JSON.stringify(payload),
+    signal: abort.signal,
+  });
+  if (!r.ok) throw new Error(`Open WebUI respondió ${r.status}: ${(await r.text()).slice(0, 300)}`);
+
+  res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-cache' });
+  const send = (data) => res.write(JSON.stringify(data) + '\n');
+
+  const decoder = new TextDecoder();
+  const sources = new Set();
+  let buffer = '', full = '', sent = '';
+  for await (const chunk of r.body) {
+    buffer += decoder.decode(chunk, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop();
+    for (const line of lines) {
+      if (!line.startsWith('data:') || line.includes('[DONE]')) continue;
+      const event = JSON.parse(line.slice(5));
+      if (event.error) throw new Error(event.error.message || JSON.stringify(event.error));
+      for (const name of extractSources(event)) sources.add(name);
+      full += event.choices?.[0]?.delta?.content || '';
+      // No se envía lo que esté dentro de <think>, aunque aún no se haya cerrado
+      const visible = full.replace(/<think>[\s\S]*?(<\/think>|$)/gi, '').trimStart();
+      if (visible.length > sent.length) {
+        send({ delta: visible.slice(sent.length) });
+        sent = visible;
+      }
+    }
+  }
+  send({ done: true, answer: stripThinking(full), sources: [...sources] });
+  res.end();
 }
 
 // ---------- Modo simulado ----------
@@ -162,8 +212,10 @@ FUENTES: ninguna`,
 // ---------- Servidor ----------
 const server = http.createServer(async (req, res) => {
   try {
+    if (await voz(req, res)) return;
+
     if (req.method === 'POST' && req.url === '/api/ask') {
-      const { messages } = JSON.parse((await readBody(req)) || '{}');
+      const { messages, stream } = JSON.parse((await readBody(req)) || '{}');
       if (!Array.isArray(messages) || !messages.length) {
         return sendJson(res, 400, { error: 'Falta "messages"' });
       }
@@ -174,6 +226,7 @@ const server = http.createServer(async (req, res) => {
         await new Promise((r) => setTimeout(r, 600));
         return sendJson(res, 200, { ...mockAnswer(clean[clean.length - 1].content), mock: true });
       }
+      if (stream) return await streamOpenWebUI(clean, res);
       return sendJson(res, 200, await askOpenWebUI(clean));
     }
 
@@ -188,7 +241,9 @@ const server = http.createServer(async (req, res) => {
 
     res.writeHead(404); res.end('No encontrado');
   } catch (err) {
+    if (err.name === 'AbortError') return; // el navegador cortó la respuesta
     console.error(err);
+    if (res.headersSent) return res.end(JSON.stringify({ error: err.message }) + '\n');
     sendJson(res, 502, { error: err.message });
   }
 });

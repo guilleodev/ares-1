@@ -599,7 +599,31 @@ function renderAnswer(answer, sources) {
   return html;
 }
 
-async function ask(question) {
+// Lee la respuesta en streaming de server.js (una línea JSON por evento)
+async function readStream(response, onText) {
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '', text = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop();
+    for (const line of lines) {
+      if (!line) continue;
+      const event = JSON.parse(line);
+      if (event.error) throw new Error(event.error);
+      if (event.done) return event;
+      text += event.delta;
+      onText(text);
+    }
+  }
+  throw new Error('La respuesta se ha cortado');
+}
+
+// options (las usa la voz): onText(texto) mientras llega y signal para interrumpir
+async function ask(question, options = {}) {
   question = question.trim();
   if (!question) return;
   document.getElementById('examples').style.display = 'none';
@@ -607,20 +631,45 @@ async function ask(question) {
   history.push({ role: 'user', content: question });
 
   sendBtn.disabled = true;
+  let partial = '';
   const pending = addMessage('ares thinking', 'ARES', '<div class="body">Consultando la base de conocimiento </div>');
   try {
     const r = await apiFetch('/api/ask', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: history }),
+      body: JSON.stringify({ messages: history, stream: true }),
+      signal: options.signal,
     });
-    const data = await r.json();
+    // El modo simulado y los errores llegan como JSON normal; el resto, en streaming
+    const streaming = (r.headers.get('Content-Type') || '').includes('ndjson');
+    const data = streaming
+      ? await readStream(r, (text) => {
+        const atBottom = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 60;
+        pending.className = 'msg ares';
+        pending.innerHTML = `<div class="who">ARES</div>${renderAnswer(text, [])}`;
+        if (atBottom) scroll.scrollTop = scroll.scrollHeight;
+        partial = text;
+        options.onText?.(text);
+      })
+      : await r.json();
     if (!r.ok) throw new Error(data.error || `Error ${r.status}`);
     history.push({ role: 'assistant', content: data.answer });
     pending.className = 'msg ares';
     pending.innerHTML = `<div class="who">ARES</div>${renderAnswer(data.answer, data.sources || [])}`;
     hudReact(pending, data.answer); // efectos visuales del HUD (alerta, cuenta atrás, tripulante)
+    return data.answer;
   } catch (err) {
+    if (options.signal?.aborted) {
+      // Interrumpida: se conserva lo que ya había dicho, para poder seguir la conversación
+      if (partial) {
+        history.push({ role: 'assistant', content: partial });
+        pending.insertAdjacentHTML('beforeend', '<div class="sources">Respuesta interrumpida</div>');
+      } else {
+        history.pop();
+        pending.remove();
+      }
+      return;
+    }
     history.pop();
     pending.className = 'msg error';
     pending.innerHTML = `<div class="who">ERROR DE ENLACE</div><div class="body">${esc(err.message)}</div>`;
@@ -810,5 +859,6 @@ document.getElementById('alert-ack').addEventListener('click', () => document.bo
   setTimeout(finish, 180 + els.length * 230 + 700);
 })();
 </script>
+<script src="/voz.js"></script>
 </body>
 </html>

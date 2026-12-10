@@ -9,6 +9,7 @@
   - `guion_practica_rag_openwebui_v04.pdf`: creación de un RAG con Open WebUI y TextGen.
   - `guion_practica_openwebui_api_v03.pdf`: acceso al RAG de Open WebUI mediante API.
 - `openwebui/`: configuración de Open WebUI (`prompt_ares.md`: system prompt del modelo ARES).
+- `voz/`: conversación por voz de la web y scripts para configurar y medir la voz.
 - `scripts/`: `configurar_ares.js` crea la colección y el modelo en Open WebUI.
 - `entrega/`: documentación del ejercicio.
   - `memoria.md`: explicación del ejercicio.
@@ -67,5 +68,11 @@ Con Open WebUI configurado, la consola se arranca desde `app/`:
 
 1. Copia `app/.env.example` como `app/.env` y rellena `API_KEY`, `COLLECTION_ID` y `MODEL` (el modelo `ares`).
 2. Ejecuta `node server.js` dentro de `app/` (Node 18 o superior) y abre http://localhost:8080.
+
+### Hablar con ARES desde la web
+
+Pulsa **VOZ** y permite el micrófono. Habla con normalidad: al quedarte en silencio un momento, la pregunta se envía y ARES contesta en voz alta. El panel indica si está escuchando, pensando o hablando. Mientras habla, el micrófono está en pausa; para cortarle usa **INTERRUMPIR** o la tecla Esc, y **COLGAR** para terminar.
+
+Requiere Kokoro en marcha y la voz configurada (ver **Voz** más arriba). El micrófono solo funciona abriendo la web en `localhost`. El código está en `voz/`: `voz.js` (navegador) y `voz-server.js` (servidor). No está disponible en modo simulado.
 
 Para probar la interfaz sin Open WebUI, arráncala con `MOCK=1 node server.js`: responde con ejemplos fijos. Los detalles están en [app/README.md](app/README.md).
