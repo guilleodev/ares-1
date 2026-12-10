@@ -2,6 +2,7 @@
 
 ## Estructura
 
+- `app/`: consola de a bordo ARES-1, la aplicación web que usa la API de Open WebUI (ver [app/README.md](app/README.md)).
 - `base_conocimiento/`: documentos de la base Ares-1 que utiliza el modelo (descripción de la base, manuales, protocolos, guía médica y bitácoras).
 - `docs/`: guiones de las prácticas y material de referencia.
   - `chatbot-rag-laboratorio/`: web de ejemplo con un chatbot que consulta el RAG, copiada de [LuisJoseSanchez/chatbot-rag-laboratorio](https://github.com/LuisJoseSanchez/chatbot-rag-laboratorio) (commit `b9a8d96`).
@@ -45,3 +46,12 @@ docker compose up -d
 ```
 
 Los ajustes ya guardados mandan sobre los del Compose. Si quieres los embeddings multilingües, cámbialos en **Panel de administración → Ajustes → Documentos** y reindexa con `docker compose run --rm configurar --reindexar`.
+
+## Consola de a bordo (aplicación web)
+
+Con Open WebUI configurado, la consola se arranca desde `app/`:
+
+1. Copia `app/.env.example` como `app/.env` y rellena `API_KEY`, `COLLECTION_ID` y `MODEL` (el modelo `ares`).
+2. Ejecuta `node server.js` dentro de `app/` (Node 18 o superior) y abre http://localhost:8080.
+
+Para probar la interfaz sin Open WebUI, arráncala con `MOCK=1 node server.js`: responde con ejemplos fijos. Los detalles están en [app/README.md](app/README.md).
