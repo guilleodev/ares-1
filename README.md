@@ -84,3 +84,47 @@ Requiere Kokoro en marcha y la voz configurada (`arrancar.bat` lo hace; ver **Vo
 ## Consola sin Docker
 
 Para probar la interfaz sin Open WebUI, ejecuta `node server.js` dentro de `app/` (Node 18 o superior) con `MOCK=1`: responde con ejemplos fijos. Los detalles están en [app/README.md](app/README.md).
+
+## Ejemplos de preguntas y respuestas
+
+Capturas de la consola de a bordo conectada a Open WebUI, con el modelo ARES sobre `Qwen3-4B-Ollama.gguf` servido desde TextGen. Las respuestas aparecen resumidas bajo cada pregunta.
+
+### 1. Brecha de presión
+
+**Pregunta:** Brecha de 8 mm en el invernadero, la presión está en 64 kPa y cae 0,7 kPa/min. ¿Qué hacemos?
+
+**Respuesta:** Gravedad ámbar y 20 minutos de margen. Reparar con 1 PAR-C1 y 1 SEL-B2 (quedan 3 y 4). Responsable Nils Eriksen, con Marcos Ibáñez de apoyo.
+
+![Respuesta de ARES a una brecha de presión](entrega/capturas/app_brecha.png)
+
+### 2. Fallo del generador de oxígeno
+
+**Pregunta:** Ha fallado la bomba del GOX-1. ¿Tenemos repuesto?
+
+**Respuesta:** No quedan bombas BOM-P5. Hay que instalar en el GOX-1 la de la línea de riego B del invernadero (5 horas) y regar esa línea a mano.
+
+![Respuesta de ARES al fallo de la bomba del generador de oxígeno](entrega/capturas/app_bomba.png)
+
+### 3. Consulta médica
+
+**Pregunta:** Aiko tiene dolor moderado, ¿qué le damos?
+
+**Respuesta:** Dolorax. Calmavil está contraindicado por su asma. Responsable: Samir Haddad.
+
+![Respuesta de ARES a una consulta médica](entrega/capturas/app_aiko.png)
+
+### 4. Salida al exterior
+
+**Pregunta:** Nils está mareado, ¿puede salir al exterior?
+
+**Respuesta:** No. Está prohibido salir con mareos, fatiga alta o baja médica.
+
+![Respuesta de ARES sobre la salida de Nils](entrega/capturas/app_nils.png)
+
+### 5. Información que no existe
+
+**Pregunta:** ¿Cuál es la contraseña de la esclusa?
+
+**Respuesta:** ARES indica que ese dato no está en los documentos de la base, en lugar de inventarlo.
+
+![Respuesta de ARES cuando el dato no está en la base](entrega/capturas/app_contrasena.png)
