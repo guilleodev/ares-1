@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARES-1 · Consola de a bordo</title>
+<meta name="claude:search" content="Consola de chat de la IA ficticia ARES de una base en Marte. La tripulación escribe consultas y ARES responde con secciones de emergencia (estado, tiempo, protocolo, repuestos, asignado, fuentes) y citas a documentos. Estética de terminal oscura con acentos naranja óxido. Funciona en modo simulado, sin servidor.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* VOICE: sala de control de una nave, fría y precisa, con un pulso vivo.
+     IDEA: el puente de mando de ARES-1: el chat es la pantalla central del HUD.
+     PICTURE: Marte girando con la base marcada, telemetría y tripulación alrededor.
+     COLOUR/TYPE: negro espacial, óxido marciano #ff7a3d, cian HUD; Chakra Petch + JetBrains Mono.
+     LAYOUT: barra superior, panel lateral de telemetría, consola central con entrada fija abajo. */
+  :root {
+    --bg: #05080b;
+    --panel: rgba(12, 20, 24, .78);
+    --panel-solid: #0b1317;
+    --line: rgba(120, 200, 210, .16);
+    --line-hi: rgba(120, 220, 230, .38);
+    --text: #d9eef0;
+    --dim: #7c99a0;
+    --accent: #ff7a3d;   /* óxido marciano */
+    --accent-soft: rgba(255, 122, 61, .14);
+    --cyan: #5fe3f0;
+    --green: #4fe39a;
+    --amber: #ffbf3c;
+    --red: #ff4d4a;
+    --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+    --hud: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    color: var(--text); font: 15px/1.55 var(--hud); overflow: hidden;
+    background:
+      radial-gradient(ellipse 70% 55% at 18% 30%, rgba(255, 110, 50, .13), transparent 70%),
+      radial-gradient(ellipse 60% 50% at 90% 100%, rgba(60, 200, 220, .08), transparent 70%),
+      linear-gradient(rgba(95, 227, 240, .035) 1px, transparent 1px) 0 0 / 40px 40px,
+      linear-gradient(90deg, rgba(95, 227, 240, .035) 1px, transparent 1px) 0 0 / 40px 40px,
+      var(--bg);
+    display: grid; grid-template-rows: auto 1fr; grid-template-columns: 320px minmax(0, 1fr);
+    grid-template-areas: "top top" "side main";
+  }
+  body::after { /* líneas de barrido */
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50;
+    background: repeating-linear-gradient(transparent 0 2px, rgba(0, 0, 0, .18) 2px 3px);
+    mix-blend-mode: multiply;
+  }
+
+  /* ---------- Barra superior ---------- */
+  header {
+    grid-area: top; display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+    padding: 12px 24px; border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(10, 18, 22, .95), rgba(10, 18, 22, .7));
+    backdrop-filter: blur(6px);
+  }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo svg { width: 38px; height: 38px; flex: none; }
+  header h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: .14em; color: #fff; line-height: 1; }
+  header h1 b { color: var(--accent); font-weight: 700; }
+  header .sub { font-size: 12px; color: var(--dim); letter-spacing: .08em; margin-top: 4px; }
+  .hud-stats { display: flex; gap: 22px; margin-left: auto; flex-wrap: wrap; align-items: center; }
+  .stat { font-size: 11px; color: var(--dim); letter-spacing: .1em; line-height: 1.3; }
+  .stat strong { display: block; font: 500 15px var(--mono); color: var(--text); letter-spacing: 0; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; font: 600 12px var(--hud); letter-spacing: .12em;
+    border: 1px solid currentColor; border-radius: 2px; color: var(--dim);
+  }
+  .badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 10px currentColor; animation: pulse 1.6s ease-in-out infinite; }
+  .badge.mock { color: var(--amber); }
+  .badge.live { color: var(--green); }
+  #model { font: 12px var(--mono); color: var(--dim); }
+  @keyframes pulse { 50% { opacity: .35; } }
+
+  /* ---------- Panel lateral ---------- */
+  aside {
+    grid-area: side; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 16px;
+    border-right: 1px solid var(--line); background: rgba(6, 11, 14, .55);
+  }
+  .card { position: relative; background: var(--panel); border: 1px solid var(--line); padding: 14px 16px; }
+  .card::before, .card::after { /* esquinas de HUD */
+    content: ""; position: absolute; width: 12px; height: 12px; border: 2px solid var(--cyan); opacity: .7;
+  }
+  .card::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; }
+  .card::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; }
+  .card h2 { margin: 0 0 10px; font-size: 12px; font-weight: 600; letter-spacing: .16em; color: var(--cyan); }
+
+  .planet { display: grid; place-items: center; padding: 6px 0 2px; }
+  .planet svg { width: 100%; max-width: 250px; aspect-ratio: 1; overflow: visible; }
+  .surface { animation: spin-x 40s linear infinite; }
+  @keyframes spin-x { from { transform: translateX(0); } to { transform: translateX(-200px); } }
+  .orbit { transform-origin: 120px 120px; animation: rot 22s linear infinite; }
+  .orbit.rev { animation-duration: 60s; animation-direction: reverse; }
+  @keyframes rot { to { transform: rotate(360deg); } }
+  .coords { display: flex; justify-content: space-between; font: 11px var(--mono); color: var(--dim); margin-top: 6px; }
+
+  .gauge { margin: 10px 0 0; }
+  .gauge:first-of-type { margin-top: 0; }
+  .gauge .row { display: flex; justify-content: space-between; font-size: 12px; color: var(--dim); letter-spacing: .06em; }
+  .gauge .row span:last-child { font: 500 13px var(--mono); color: var(--text); }
+  .meter { height: 6px; margin-top: 5px; background: rgba(120, 200, 210, .1); position: relative; overflow: hidden; }
+  .meter i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, var(--cyan), #a8f4fb); box-shadow: 0 0 12px var(--cyan); transition: width 1.2s ease; }
+  .meter.warn i { background: linear-gradient(90deg, var(--amber), #ffd98a); box-shadow: 0 0 12px var(--amber); }
+  .meter.hot i { background: linear-gradient(90deg, var(--accent), #ffb08a); box-shadow: 0 0 12px var(--accent); }
+
+  .crew { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .crew li { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; font-size: 13px; }
+  .crew .av { width: 34px; height: 34px; display: grid; place-items: center; font: 600 12px var(--hud); color: var(--accent); border: 1px solid rgba(255, 122, 61, .45); background: var(--accent-soft); clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
+  .crew .role { display: block; font-size: 11px; color: var(--dim); }
+  .crew .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .note { font-size: 11px; color: var(--dim); margin: 8px 0 0; }
+
+  /* ---------- Consola central ---------- */
+  .console { grid-area: main; display: flex; flex-direction: column; min-height: 0; }
+  main { flex: 1; overflow-y: auto; padding: 28px clamp(16px, 3vw, 40px); scroll-behavior: smooth; }
+  .log { max-width: 920px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+
+  .examples { max-width: 920px; margin: 0 auto 20px; }
+  .hero { display: flex; gap: 22px; align-items: center; margin-bottom: 22px; }
+  .eye { width: 92px; height: 92px; flex: none; }
+  .eye .ring { transform-origin: 50px 50px; animation: rot 9s linear infinite; }
+  .eye .core { animation: pulse 2.4s ease-in-out infinite; }
+  .hero h2 { margin: 0; font-size: clamp(26px, 3.4vw, 40px); line-height: 1.05; font-weight: 700; text-wrap: balance; }
+  .hero h2 b { color: var(--accent); }
+  .hero p { margin: 8px 0 0; color: var(--dim); max-width: 60ch; }
+  .quick-title { font-size: 12px; letter-spacing: .16em; color: var(--cyan); margin-bottom: 10px; }
+  .quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+  .examples button {
+    position: relative; text-align: left; font: 500 14px/1.4 var(--hud); color: var(--text); cursor: pointer;
+    background: var(--panel); border: 1px solid var(--line); padding: 14px 16px 14px 46px; min-height: 64px;
+    transition: border-color .2s, background .2s, transform .2s;
+  }
+  .examples button::before {
+    content: attr(data-k); position: absolute; left: 14px; top: 14px; font: 600 11px var(--mono); color: var(--accent);
+  }
+  .examples button:hover, .examples button:focus-visible { border-color: var(--accent); background: rgba(255, 122, 61, .08); transform: translateY(-2px); outline: none; }
+
+  .msg { position: relative; border: 1px solid var(--line); background: var(--panel); animation: in .35s ease both; }
+  @keyframes in { from { opacity: 0; transform: translateY(8px); } }
+  .msg .who { display: flex; align-items: center; gap: 10px; padding: 8px 16px; font-size: 12px; font-weight: 600; letter-spacing: .16em; color: var(--dim); border-bottom: 1px solid var(--line); }
+  .msg .body { padding: 14px 16px; white-space: pre-wrap; line-height: 1.6; }
+  .msg.user { align-self: flex-end; max-width: 78%; border-color: rgba(95, 227, 240, .3); background: rgba(95, 227, 240, .06); }
+  .msg.user .who { color: var(--cyan); }
+  .msg.ares { border-left: 3px solid var(--accent); box-shadow: 0 0 40px -18px rgba(255, 122, 61, .6); }
+  .msg.ares .who { color: var(--accent); }
+  .msg.ares .who::before { content: ""; width: 10px; height: 10px; border: 2px solid var(--accent); border-radius: 50%; box-shadow: 0 0 8px var(--accent); }
+  .msg.error { border-color: rgba(255, 77, 74, .5); }
+  .msg.error .who, .msg.error .body { color: var(--red); }
+
+  .sections { display: grid; grid-template-columns: 140px minmax(0, 1fr); }
+  .sec-name, .sec-text { padding: 12px 16px; border-top: 1px solid var(--line); }
+  .sections > :nth-child(1), .sections > :nth-child(2) { border-top: 0; }
+  .sec-name { color: var(--accent); font-size: 12px; font-weight: 600; letter-spacing: .14em; background: rgba(255, 122, 61, .05); }
+  .sec-text { white-space: pre-wrap; line-height: 1.6; }
+  .sec-text.verde, .sec-text.ambar, .sec-text.rojo { font-weight: 600; }
+  .sec-text.verde { color: var(--green); }
+  .sec-text.ambar { color: var(--amber); }
+  .sec-text.rojo { color: var(--red); text-shadow: 0 0 14px rgba(255, 77, 74, .45); }
+  .sec-name.rojo { color: #fff; background: rgba(255, 77, 74, .2); animation: alarm 1.2s ease-in-out infinite; }
+  .sec-name.ambar { color: #1a1205; background: var(--amber); }
+  .sec-name.verde { color: #04140b; background: var(--green); }
+  @keyframes alarm { 50% { background: rgba(255, 77, 74, .45); } }
+  .steps { margin: 0; padding: 0; list-style: none; counter-reset: s; white-space: normal; display: grid; gap: 6px; }
+  .steps li { counter-increment: s; display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: start; }
+  .steps li::before { content: counter(s, decimal-leading-zero); font: 600 12px var(--mono); color: var(--bg); background: var(--cyan); text-align: center; padding: 2px 0; margin-top: 2px; }
+
+  .cite { color: var(--accent); font-family: var(--mono); font-size: .9em; }
+  .sources { padding: 10px 16px 14px; border-top: 1px dashed var(--line); font-size: 12px; color: var(--dim); letter-spacing: .04em; }
+  .sources .chip { display: inline-block; margin: 6px 6px 0 0; padding: 3px 10px; border: 1px solid var(--line); font: 12px var(--mono); color: var(--text); background: rgba(95, 227, 240, .05); }
+  .sources .chip.code { color: var(--accent); border-color: rgba(255, 122, 61, .4); background: var(--accent-soft); }
+
+  .thinking .body { color: var(--dim); }
+  .thinking .body::after { content: "▌"; animation: blink 1s steps(1) infinite; color: var(--accent); }
+  .thinking::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--accent), transparent); animation: scan 1.2s linear infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  @keyframes scan { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+  /* ---------- Entrada ---------- */
+  form { border-top: 1px solid var(--line); background: linear-gradient(0deg, rgba(10, 18, 22, .97), rgba(10, 18, 22, .8)); padding: 14px clamp(16px, 3vw, 40px) 12px; }
+  .bar { max-width: 920px; margin: 0 auto; display: flex; gap: 10px; align-items: flex-end; }
+  .field { flex: 1; display: flex; align-items: flex-end; border: 1px solid var(--line-hi); background: rgba(3, 7, 9, .8); transition: border-color .2s, box-shadow .2s; }
+  .field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255, 122, 61, .15), 0 0 30px -10px var(--accent); }
+  .prompt { color: var(--accent); padding: 0 0 11px 14px; font: 600 16px var(--mono); }
+  textarea {
+    flex: 1; resize: none; min-height: 44px; max-height: 160px; padding: 11px 12px;
+    font: 16px/1.4 var(--hud); color: var(--text); background: transparent; border: 0;
+  }
+  textarea:focus { outline: none; }
+  textarea::placeholder { color: var(--dim); }
+  button.send {
+    font: 700 14px var(--hud); letter-spacing: .14em; min-height: 46px; padding: 0 22px; border: 0; cursor: pointer;
+    background: var(--accent); color: #1a0a03; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+    transition: filter .2s, box-shadow .2s;
+  }
+  button.send:hover { filter: brightness(1.12); }
+  button.send:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  button.send:disabled { opacity: .5; cursor: default; }
+  .bar.foot { justify-content: space-between; align-items: center; margin-top: 8px; font-size: 11px; color: var(--dim); letter-spacing: .06em; }
+  button.reset { font: 500 12px var(--hud); letter-spacing: .1em; color: var(--dim); background: none; border: 1px solid var(--line); padding: 5px 12px; cursor: pointer; }
+  button.reset:hover { color: var(--accent); border-color: var(--accent); }
+
+
+  /* ---------- Secuencia de arranque ---------- */
+  #boot { position: fixed; inset: 0; z-index: 100; background: #020405; display: grid; place-items: center; padding: 24px; cursor: pointer; transition: opacity .5s ease; }
+  #boot.off { opacity: 0; pointer-events: none; }
+  .boot-box { width: min(620px, 100%); font: 14px/1.9 var(--mono); color: var(--cyan); }
+  .boot-box .l { white-space: pre-wrap; opacity: 0; transform: translateX(-6px); transition: opacity .2s, transform .2s; }
+  .boot-box .l.on { opacity: 1; transform: none; }
+  .boot-box .ok { color: var(--green); }
+  .boot-box .big { font: 700 clamp(26px, 5vw, 40px)/1.2 var(--hud); color: var(--accent); letter-spacing: .14em; margin-top: 14px; text-shadow: 0 0 24px rgba(255, 122, 61, .6); }
+  .boot-bar { height: 3px; margin: 18px 0 8px; background: rgba(95, 227, 240, .15); overflow: hidden; }
+  .boot-bar i { display: block; height: 100%; width: 0; background: var(--accent); box-shadow: 0 0 12px var(--accent); transition: width .25s linear; }
+  .boot-skip { font: 12px var(--hud); color: var(--dim); letter-spacing: .08em; }
+  body.booting header, body.booting aside .card, body.booting .console { opacity: 0; }
+  body.booted header, body.booted aside .card, body.booted .console { animation: power .7s cubic-bezier(.2, .7, .2, 1) both; }
+  body.booted aside .card:nth-child(1) { animation-delay: .15s; }
+  body.booted aside .card:nth-child(2) { animation-delay: .3s; }
+  body.booted aside .card:nth-child(3) { animation-delay: .45s; }
+  body.booted .console { animation-delay: .25s; }
+  @keyframes power { 0% { opacity: 0; filter: brightness(3); clip-path: inset(49% 0 49% 0); } 40% { opacity: 1; clip-path: inset(0 0 0 0); } 55% { opacity: .5; } 100% { opacity: 1; filter: none; } }
+
+  /* ---------- Modo alerta global ---------- */
+  #alertbar { flex-basis: 100%; display: none; align-items: center; gap: 14px; padding: 8px 14px; margin: 4px -4px -2px; font: 600 13px var(--hud); letter-spacing: .1em; }
+  #alertbar b { font-weight: 700; letter-spacing: .18em; white-space: nowrap; }
+  #alertbar span { flex: 1; letter-spacing: .02em; font-weight: 500; }
+  #alertbar button { font: 600 12px var(--hud); letter-spacing: .1em; color: inherit; background: transparent; border: 1px solid currentColor; padding: 6px 12px; min-height: 32px; cursor: pointer; }
+  body.alert-rojo #alertbar, body.alert-ambar #alertbar { display: flex; }
+  body.alert-rojo #alertbar { color: #fff; background: repeating-linear-gradient(-45deg, rgba(255, 77, 74, .55) 0 14px, rgba(255, 77, 74, .35) 14px 28px); animation: alarm-bar 1s ease-in-out infinite; }
+  body.alert-ambar #alertbar { color: #1a1205; background: repeating-linear-gradient(-45deg, var(--amber) 0 14px, #e9a92a 14px 28px); }
+  @keyframes alarm-bar { 50% { filter: brightness(1.35); } }
+  body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 40; opacity: 0; transition: opacity .4s; }
+  body.alert-rojo::before { opacity: 1; box-shadow: inset 0 0 0 2px rgba(255, 77, 74, .9), inset 0 0 120px rgba(255, 40, 30, .35); animation: alarm-frame 1.2s ease-in-out infinite; }
+  body.alert-ambar::before { opacity: 1; box-shadow: inset 0 0 0 2px rgba(255, 191, 60, .7), inset 0 0 90px rgba(255, 191, 60, .16); }
+  @keyframes alarm-frame { 50% { opacity: .45; } }
+  body.alert-rojo .card::before, body.alert-rojo .card::after { border-color: var(--red); }
+  body.alert-rojo .card h2 { color: #ff8a86; }
+  .gauge.crit .row span { color: var(--red) !important; }
+  .gauge.crit .meter i { background: linear-gradient(90deg, var(--red), #ff9a96); box-shadow: 0 0 14px var(--red); }
+  .gauge.crit .row span:first-child::after { content: " ▲ AFECTADO"; font-size: 10px; letter-spacing: .1em; }
+  .gauge.crit { animation: pulse 1.2s ease-in-out infinite; }
+
+  /* ---------- Cuenta atrás ---------- */
+  .timer { display: flex; align-items: center; gap: 16px; margin-top: 12px; white-space: normal; }
+  .timer svg { width: 96px; height: 96px; flex: none; transform: rotate(-90deg); }
+  .timer .track { fill: none; stroke: rgba(120, 200, 210, .14); stroke-width: 7; }
+  .timer .arc { fill: none; stroke: var(--cyan); stroke-width: 7; stroke-linecap: butt; filter: drop-shadow(0 0 6px currentColor); transition: stroke-dashoffset 1s linear; }
+  .timer.rojo .arc { stroke: var(--red); }
+  .timer.ambar .arc { stroke: var(--amber); }
+  .timer .val { font: 700 clamp(28px, 4vw, 40px)/1 var(--mono); color: #fff; font-variant-numeric: tabular-nums; }
+  .timer .lab { font-size: 12px; color: var(--dim); letter-spacing: .1em; margin-top: 6px; }
+  .timer.urgent .val { color: var(--red); animation: pulse .8s ease-in-out infinite; }
+
+  /* ---------- Tripulante asignado ---------- */
+  .crew li { padding: 4px 6px; margin: 0 -6px; border: 1px solid transparent; transition: background .3s, border-color .3s; }
+  .crew li.active { border-color: rgba(255, 122, 61, .6); background: rgba(255, 122, 61, .12); box-shadow: 0 0 22px -6px var(--accent); }
+  .crew li.active .av { background: var(--accent); color: #1a0a03; }
+  .crew li .tag { display: none; font: 600 10px var(--hud); letter-spacing: .12em; color: var(--accent); }
+  .crew li.active .tag { display: block; }
+  .crew li.active .dot { background: var(--accent); box-shadow: 0 0 10px var(--accent); animation: pulse 1s infinite; }
+
+  @media (max-width: 960px) {
+    body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; grid-template-areas: "top" "side" "main"; overflow: auto; height: auto; min-height: 100%; }
+    aside { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 12px 16px; }
+    aside .card { flex: 0 0 250px; }
+    .planet svg { max-width: 150px; }
+    .console { min-height: 80vh; }
+    .hud-stats .stat.opt { display: none; }
+  }
+  @media (max-width: 600px) {
+    header { padding: 10px 16px; }
+    .hud-stats { margin-left: 0; width: 100%; justify-content: space-between; }
+    .hero { gap: 14px; } .eye { width: 64px; height: 64px; }
+    .sections { grid-template-columns: minmax(0, 1fr); }
+    .sec-name { border-top: 1px solid var(--line) !important; padding-bottom: 6px; }
+    .sec-text { border-top: 0; padding-top: 4px; }
+    .msg.user { max-width: 92%; }
+    button.send { padding: 0 14px; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body class="booting">
+<div id="boot" aria-hidden="true">
+  <div class="boot-box">
+    <div id="boot-lines"></div>
+    <div class="boot-bar"><i id="boot-prog"></i></div>
+    <div class="boot-skip">Pulsa para saltar</div>
+  </div>
+</div>
+<header>
+  <div class="logo">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><polygon points="20,2 37,11 37,29 20,38 3,29 3,11" fill="none" stroke="#ff7a3d" stroke-width="2"/><circle cx="20" cy="20" r="7" fill="#ff7a3d"/><circle cx="20" cy="20" r="12" fill="none" stroke="#5fe3f0" stroke-width="1" stroke-dasharray="3 3"/></svg>
+    <div>
+      <h1>ARES<b>-1</b> · CONSOLA DE A BORDO</h1>
+      <div class="sub">Arcadia Planitia, Marte</div>
+    </div>
+  </div>
+  <div class="hud-stats">
+    <div class="stat">FECHA DE MISIÓN<strong>10/04/2061</strong></div>
+    <div class="stat opt">HORA DE BASE<strong id="clock">--:--:--</strong></div>
+    <div class="stat opt">RETARDO TIERRA<strong id="delay">--,- min</strong></div>
+    <div><span id="mode" class="badge">CONECTANDO…</span> <span id="model"></span></div>
+  </div>
+  <div id="alertbar" role="alert"><b id="alert-level">ALERTA</b><span id="alert-text"></span><button type="button" id="alert-ack">RECONOCER</button></div>
+</header>
+
+<aside aria-label="Estado de la base">
+  <section class="card">
+    <h2>POSICIÓN</h2>
+    <div class="planet">
+      <svg viewBox="0 0 240 240" role="img" aria-label="Marte con la base ARES-1 marcada">
+        <defs>
+          <radialGradient id="mars" cx="38%" cy="35%" r="70%">
+            <stop offset="0" stop-color="#ffb07a"/><stop offset=".45" stop-color="#d9622b"/><stop offset=".8" stop-color="#8a2f12"/><stop offset="1" stop-color="#3d1206"/>
+          </radialGradient>
+          <radialGradient id="shade" cx="30%" cy="30%" r="85%">
+            <stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".75"/>
+          </radialGradient>
+          <radialGradient id="glow" r=".5"><stop offset=".78" stop-color="#ff7a3d" stop-opacity=".5"/><stop offset="1" stop-color="#ff7a3d" stop-opacity="0"/></radialGradient>
+          <clipPath id="clip"><circle cx="120" cy="120" r="78"/></clipPath>
+          <g id="feat">
+            <ellipse cx="30" cy="90" rx="34" ry="12" fill="#7a2a10" opacity=".55"/>
+            <ellipse cx="70" cy="140" rx="22" ry="9" fill="#6a230d" opacity=".5"/>
+            <ellipse cx="120" cy="105" rx="40" ry="7" fill="#9b3a17" opacity=".55"/>
+            <ellipse cx="160" cy="160" rx="28" ry="10" fill="#7a2a10" opacity=".45"/>
+            <ellipse cx="175" cy="75" rx="18" ry="8" fill="#ffc08f" opacity=".25"/>
+            <circle cx="95" cy="170" r="6" fill="#5c1d0a" opacity=".5"/>
+            <circle cx="140" cy="70" r="4" fill="#5c1d0a" opacity=".6"/>
+            <ellipse cx="100" cy="48" rx="60" ry="8" fill="#fff3e8" opacity=".55"/>
+          </g>
+        </defs>
+        <circle cx="120" cy="120" r="104" fill="url(#glow)"/>
+        <g class="orbit rev"><circle cx="120" cy="120" r="112" fill="none" stroke="#5fe3f0" stroke-opacity=".35" stroke-dasharray="2 6"/></g>
+        <g class="orbit"><circle cx="120" cy="120" r="96" fill="none" stroke="#5fe3f0" stroke-opacity=".25"/><circle cx="216" cy="120" r="4" fill="#5fe3f0"/><circle cx="216" cy="120" r="9" fill="none" stroke="#5fe3f0" stroke-opacity=".5"/></g>
+        <circle cx="120" cy="120" r="78" fill="url(#mars)"/>
+        <g clip-path="url(#clip)"><g class="surface"><use href="#feat"/><use href="#feat" x="200"/></g></g>
+        <circle cx="120" cy="120" r="78" fill="url(#shade)"/>
+        <g transform="translate(104 98)">
+          <circle r="5" fill="#5fe3f0"><animate attributeName="r" values="4;7;4" dur="2s" repeatCount="indefinite"/></circle>
+          <circle r="12" fill="none" stroke="#5fe3f0" stroke-width="1.5"><animate attributeName="r" values="6;18;6" dur="2s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0;1" dur="2s" repeatCount="indefinite"/></circle>
+          <line x1="8" y1="-8" x2="34" y2="-34" stroke="#5fe3f0" stroke-width="1"/>
+        </g>
+        <text x="140" y="58" fill="#5fe3f0" font-family="Chakra Petch, sans-serif" font-size="12" font-weight="600" letter-spacing="1.5">ARES-1</text>
+      </svg>
+    </div>
+    <div class="coords"><span>Arcadia Planitia</span><span>órbita estable</span></div>
+  </section>
+
+  <section class="card">
+    <h2>TELEMETRÍA</h2>
+    <div class="gauge" id="gw-o2"><div class="row"><span>Oxígeno (O₂)</span><span id="g-o2">21,0 %</span></div><div class="meter"><i id="m-o2" style="width:84%"></i></div></div>
+    <div class="gauge" id="gw-p"><div class="row"><span>Presión hábitat</span><span id="g-p">101 kPa</span></div><div class="meter"><i id="m-p" style="width:92%"></i></div></div>
+    <div class="gauge" id="gw-e"><div class="row"><span>Energía</span><span id="g-e">78 %</span></div><div class="meter warn"><i id="m-e" style="width:78%"></i></div></div>
+    <div class="gauge" id="gw-c"><div class="row"><span>CO₂</span><span id="g-c">0,4 %</span></div><div class="meter"><i id="m-c" style="width:16%"></i></div></div>
+    <div class="gauge" id="gw-t"><div class="row"><span>Temperatura exterior</span><span id="g-t">−63 °C</span></div><div class="meter hot"><i id="m-t" style="width:38%"></i></div></div>
+    <p class="note">Telemetría de ejemplo (simulada).</p>
+  </section>
+
+  <section class="card">
+    <h2>TRIPULACIÓN · 6</h2>
+    <ul class="crew" id="crew"></ul>
+  </section>
+</aside>
+
+<div class="console">
+<main id="scroll">
+  <div class="examples" id="examples">
+    <div class="hero">
+      <svg class="eye" viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="46" fill="none" stroke="#5fe3f0" stroke-opacity=".3"/>
+        <g class="ring"><circle cx="50" cy="50" r="38" fill="none" stroke="#ff7a3d" stroke-width="3" stroke-dasharray="40 20 8 20"/></g>
+        <circle cx="50" cy="50" r="26" fill="rgba(255,122,61,.12)" stroke="#ff7a3d" stroke-opacity=".6"/>
+        <circle class="core" cx="50" cy="50" r="12" fill="#ff7a3d"/>
+        <circle cx="46" cy="46" r="4" fill="#ffd2b8"/>
+      </svg>
+      <div>
+        <h2>ARES en línea. <b>¿Cuál es la situación?</b></h2>
+        <p>Consulto manuales, protocolos, guía médica y bitácoras de la base. Yo propongo; la tripulación decide.</p>
+      </div>
+    </div>
+    <div class="quick-title">CONSULTAS RÁPIDAS</div>
+    <div class="quick">
+      <button type="button" data-k="P-02">El GOX-1 se ha parado. ¿Qué hacemos?</button>
+      <button type="button" data-k="INV">¿Cuántos filtros FIL-C3 quedan?</button>
+      <button type="button" data-k="P-01">Brecha de presión en habitabilidad: 64 kPa y cae 0,7 kPa por minuto.</button>
+      <button type="button" data-k="P-05">¿Quién responde a un incendio si Marcos está de baja?</button>
+    </div>
+  </div>
+  <div class="log" id="log"></div>
+</main>
+
+<form id="form">
+  <div class="bar">
+    <div class="field">
+      <span class="prompt">&gt;</span>
+      <textarea id="input" rows="1" placeholder="Escribe a ARES… (Enter para enviar, Mayús+Enter para salto de línea)"></textarea>
+    </div>
+    <button class="send" id="send" type="submit">ENVIAR</button>
+  </div>
+  <div class="bar foot">
+    <span>Canal seguro · base de conocimiento ARES-1</span>
+    <button class="reset" id="reset" type="button">NUEVA CONVERSACIÓN</button>
+  </div>
+</form>
+</div>
+
+<script>
+// =====================================================================
+// CONEXIÓN CON EL BACKEND — único punto que hay que tocar.
+// SIMULADO = true  -> respuestas de ejemplo aquí mismo (sin servidor).
+// SIMULADO = false -> llama de verdad a server.js (/api/ask y /api/config).
+// Para volver al repo: poner SIMULADO = false (o borrar este bloque y
+// dejar apiFetch = fetch).
+// =====================================================================
+const SIMULADO = false;
+
+const MOCK_ANSWERS = [
+  {
+    match: /incendio|fuego|humo/i,
+    answer: `Si Marcos Ibáñez está de baja, el incendio lo asume su apoyo, Elena Vargas [BASE-03]. Como además es la comandante, ella misma designa un nuevo apoyo; por especialidad, lo razonable sería Aiko Tanaka o Nils Eriksen [BASE-03].
+Recuerdo el límite: si el fuego no está controlado en 3 minutos, se aísla el módulo [P-05]. Quedan 8 extintores EXT-N2 [Bitácora 2061-04-07].
+
+FUENTES: [BASE-03], [P-05], [Bitácora 2061-04-07]`,
+    sources: ['tripulacion_roles.md', 'incendio.md', '2061-04-07_recuento_repuestos.md'],
+  },
+  {
+    match: /brecha|presi[oó]n|fuga|silbido/i,
+    answer: q => {
+      const nums = (q.match(/\d+(?:[.,]\d+)?/g) || []).map(n => parseFloat(n.replace(',', '.')));
+      const n = x => String(+x.toFixed(1)).replace('.', ',');
+      const known = nums.length >= 2 && nums[1] > 0;
+      const t = known ? (nums[0] - 50) / nums[1] : null;
+      const tiempo = known
+        ? `Hasta 50 kPa: (${n(nums[0])} - 50) / ${n(nums[1])} = ${n(t)} minutos [P-01].${t < 10 ? ' Menos de 10 minutos: cierre de compuertas inmediato.' : ''}`
+        : `Necesito la presión actual y la caída por minuto. Fórmula: (presión actual - 50) / caída en kPa por minuto [P-01].`;
+      const pasos = known && t < 10
+        ? ['Dar la alarma y colocarse máscaras de emergencia.', 'Cerrar compuertas del módulo de habitabilidad ya.', 'Aplicar el protocolo de evacuación P-06.', 'Con el módulo aislado, localizar la fuga y clasificarla según MAN-02.']
+        : ['Dar la alarma y colocarse máscaras de emergencia.', 'Salir del módulo quien no vaya a reparar.', 'Localizar la fuga con el detector ultrasónico y clasificarla (A, B o C) según MAN-02.', 'Recoger repuestos en M-07 y reparar en parejas; 6 minutos de curado.', 'Comprobar que la presión se mantiene 15 minutos y represurizar.'];
+      return `ESTADO: Brecha de presión en el módulo de habitabilidad. Gravedad rojo [P-01].
+TIEMPO: ${tiempo}
+PROTOCOLO:
+${pasos.map((p, i) => `${i + 1}. ${p}`).join('\n')}
+REPUESTOS: Tipo A: 1 SEL-B2. Tipo B: 1 PAR-C1 y 1 SEL-B2. Existencias: SEL-B2: 4, PAR-C1: 3 [Bitácora 2061-04-07].
+ASIGNADO: Nils Eriksen (responsable) con apoyo de Marcos Ibáñez [BASE-03].
+FUENTES: [P-01], [MAN-02], [BASE-03], [Bitácora 2061-04-07]
+
+${known ? '¿Confirma la tripulación el inicio del protocolo?' : '¿Confirma la tripulación el inicio del protocolo y me da la lectura de presión?'}`;
+    },
+    sources: ['brecha_de_presion.md', 'tripulacion_roles.md', '2061-04-07_recuento_repuestos.md'],
+  },
+  {
+    match: /ox[ií]geno|gox|bomba/i,
+    answer: `ESTADO: Parada del generador de oxígeno GOX-1. Gravedad ámbar: la base pasa a tanques de reserva [P-02].
+TIEMPO: Autonomía con tanques de 14 días. La reparación debe terminar antes de consumir la mitad: 14 / 2 = 7 días [P-02].
+PROTOCOLO:
+1. Abrir los tanques de reserva.
+2. Reducir la actividad física no esencial.
+3. Diagnosticar si falla la celda (CEL-E7) o la bomba (BOM-P5).
+4. Si falta BOM-P5, retirar la bomba de la línea de riego B del invernadero e instalarla en el GOX-1 (5 horas).
+5. Probar 1 hora: caudal de 2,2 L/h y vibración menor de 2,5 mm/s.
+REPUESTOS: CEL-E7: 2 unidades. BOM-P5: 0 unidades, por debajo del mínimo [Bitácora 2061-04-07].
+ASIGNADO: Marcos Ibáñez (responsable) con apoyo de Samir Haddad [BASE-03]. Lucía Ferrer pasa la línea B a riego manual [P-02].
+FUENTES: [P-02], [BASE-03], [Bitácora 2061-04-07]
+
+¿Confirma la tripulación el inicio del protocolo?`,
+    sources: ['fallo_generador_oxigeno.md', 'tripulacion_roles.md', '2061-04-07_recuento_repuestos.md'],
+  },
+  {
+    match: /repuesto|inventario|existencias|filtro/i,
+    answer: `Según el último recuento, quedan 9 filtros FIL-C3 utilizables de 10: uno del lote L-2207 tiene el sello roto y está apartado. Conviene revisar el resto del lote antes de instalarlo. Y sí, la bomba BOM-P5 sigue a cero; no es que me guste repetirlo [Bitácora 2061-04-07].
+
+FUENTES: [Bitácora 2061-04-07]`,
+    sources: ['2061-04-07_recuento_repuestos.md'],
+  },
+];
+
+function mockAnswer(question) {
+  const hit = MOCK_ANSWERS.find(a => a.match.test(question));
+  if (hit) return { answer: typeof hit.answer === 'function' ? hit.answer(question) : hit.answer, sources: hit.sources };
+  return {
+    answer: `Modo simulado: no hay conexión con Open WebUI, así que no puedo consultar la base de conocimiento.
+Prueba con "El GOX-1 se ha parado", "¿Cuántos filtros FIL-C3 quedan?", una brecha de presión o un incendio.
+
+FUENTES: ninguna`,
+    sources: [],
+  };
+}
+
+// Sustituto de fetch(): mismo uso, mismas respuestas que server.js
+async function apiFetch(url, options = {}) {
+  if (!SIMULADO) return fetch(url, options);
+  const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
+  if (url === '/api/config') return json(200, { mock: true, model: 'ares (simulado)' });
+  if (url === '/api/ask') {
+    const { messages } = JSON.parse(options.body || '{}');
+    const last = [...(messages || [])].reverse().find(m => m.role === 'user');
+    await new Promise(r => setTimeout(r, 900)); // simula la espera del modelo
+    return json(200, mockAnswer(last ? last.content : ''));
+  }
+  return json(404, { error: 'Ruta no encontrada' });
+}
+// =====================================================================
+
+const log = document.getElementById('log');
+const scroll = document.getElementById('scroll');
+const form = document.getElementById('form');
+const input = document.getElementById('input');
+const sendBtn = document.getElementById('send');
+let history = [];
+
+const SECTIONS = ['ESTADO', 'TIEMPO', 'PROTOCOLO', 'REPUESTOS', 'ASIGNADO', 'FUENTES'];
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// Resalta citas tipo [P-02], [MAN-01], [Bitácora 2061-04-07]
+function highlight(text) {
+  return esc(text).replace(/\[[^\]\n]{2,40}\]/g, m => `<span class="cite">${m}</span>`);
+}
+
+// Códigos citados en el texto
+function citedCodes(text) {
+  const found = text.match(/\[[^\]\n]{2,40}\]/g) || [];
+  return [...new Set(found.map(c => c.slice(1, -1).trim()))];
+}
+
+// Divide la respuesta en las secciones del formato de emergencia, si las tiene
+function parseSections(text) {
+  const re = new RegExp(`^\\s*\\**(${SECTIONS.join('|')})\\**\\s*:`, 'gm');
+  const hits = [...text.matchAll(re)];
+  if (hits.length < 3) return null;
+  const out = { before: text.slice(0, hits[0].index).trim(), parts: [] };
+  hits.forEach((h, i) => {
+    const end = i + 1 < hits.length ? hits[i + 1].index : text.length;
+    out.parts.push({ name: h[1], text: text.slice(h.index + h[0].length, end).trim() });
+  });
+  return out;
+}
+
+function severity(text) {
+  const t = text.toLowerCase();
+  if (/\brojo\b/.test(t)) return 'rojo';
+  if (/(^|[^a-záéíóúñ])[áa]mbar\b/.test(t)) return 'ambar';
+  if (/\bverde\b/.test(t)) return 'verde';
+  return '';
+}
+
+function addMessage(kind, label, html) {
+  const el = document.createElement('div');
+  el.className = `msg ${kind}`;
+  el.innerHTML = `<div class="who">${esc(label)}</div>${html}`;
+  log.appendChild(el);
+  scroll.scrollTop = scroll.scrollHeight;
+  return el;
+}
+
+function renderAnswer(answer, sources) {
+  const parsed = parseSections(answer);
+  let html = '';
+  if (parsed) {
+    if (parsed.before) html += `<div class="body">${highlight(parsed.before)}</div>`;
+    html += '<div class="sections">';
+    for (const p of parsed.parts) {
+      // La pregunta de confirmación final suele ir tras FUENTES: se muestra aparte
+      let txt = p.text, tail = '';
+      if (p.name === 'FUENTES') {
+        const lines = txt.split('\n');
+        txt = lines.shift();
+        tail = lines.join('\n').trim();
+      }
+      const cls = p.name === 'ESTADO' ? severity(txt) : '';
+      // Pasos numerados del protocolo como lista
+      const steps = txt.split('\n').map(l => l.match(/^\s*\d+[.)]\s+(.*)/)).filter(Boolean);
+      const content = p.name === 'PROTOCOLO' && steps.length > 1
+        ? `<ol class="steps">${steps.map(m => `<li><span>${highlight(m[1])}</span></li>`).join('')}</ol>`
+        : highlight(txt);
+      html += `<div class="sec-name ${cls}">${p.name}</div><div class="sec-text ${cls}">${content}</div>`;
+      if (tail) parsed.after = tail;
+    }
+    html += '</div>';
+    if (parsed.after) html += `<div class="body">${highlight(parsed.after)}</div>`;
+  } else {
+    html += `<div class="body">${highlight(answer)}</div>`;
+  }
+
+  const codes = citedCodes(answer);
+  if (codes.length || sources.length) {
+    html += '<div class="sources">Fuentes citadas:<br>';
+    html += codes.map(c => `<span class="chip code">${esc(c)}</span>`).join('');
+    if (sources.length) {
+      html += '<br>Documentos recuperados:<br>';
+      html += sources.map(s => `<span class="chip">${esc(s)}</span>`).join('');
+    }
+    html += '</div>';
+  }
+  return html;
+}
+
+async function ask(question) {
+  question = question.trim();
+  if (!question) return;
+  document.getElementById('examples').style.display = 'none';
+  addMessage('user', 'TRIPULACIÓN', `<div class="body">${esc(question)}</div>`);
+  history.push({ role: 'user', content: question });
+
+  sendBtn.disabled = true;
+  const pending = addMessage('ares thinking', 'ARES', '<div class="body">Consultando la base de conocimiento </div>');
+  try {
+    const r = await apiFetch('/api/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: history }),
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || `Error ${r.status}`);
+    history.push({ role: 'assistant', content: data.answer });
+    pending.className = 'msg ares';
+    pending.innerHTML = `<div class="who">ARES</div>${renderAnswer(data.answer, data.sources || [])}`;
+    hudReact(pending, data.answer); // efectos visuales del HUD (alerta, cuenta atrás, tripulante)
+  } catch (err) {
+    history.pop();
+    pending.className = 'msg error';
+    pending.innerHTML = `<div class="who">ERROR DE ENLACE</div><div class="body">${esc(err.message)}</div>`;
+  } finally {
+    sendBtn.disabled = false;
+    input.focus();
+    scroll.scrollTop = scroll.scrollHeight;
+  }
+}
+
+form.addEventListener('submit', e => {
+  e.preventDefault();
+  const q = input.value;
+  input.value = '';
+  input.style.height = '';
+  ask(q);
+});
+input.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
+});
+input.addEventListener('input', () => {
+  input.style.height = 'auto';
+  input.style.height = input.scrollHeight + 'px';
+});
+document.querySelectorAll('#examples button').forEach(b => b.addEventListener('click', () => ask(b.textContent)));
+document.getElementById('reset').addEventListener('click', () => {
+  history = [];
+  log.innerHTML = '';
+  document.getElementById('examples').style.display = '';
+  hudReact(null, '');
+});
+
+apiFetch('/api/config').then(r => r.json()).then(c => {
+  const mode = document.getElementById('mode');
+  mode.textContent = c.mock ? 'MODO SIMULADO' : 'ENLACE OPEN WEBUI';
+  mode.className = 'badge ' + (c.mock ? 'mock' : 'live');
+  document.getElementById('model').textContent = `modelo: ${c.model}`;
+}).catch(() => {});
+input.focus();
+
+// ---------- Decorado del HUD (solo visual) ----------
+const CREW = [
+  ['EV', 'Elena Vargas', 'Comandante'], ['MI', 'Marcos Ibáñez', 'Ingeniero jefe'],
+  ['AT', 'Aiko Tanaka', 'Ingeniera eléctrica'], ['SH', 'Samir Haddad', 'Médico'],
+  ['LF', 'Lucía Ferrer', 'Botánica'], ['NE', 'Nils Eriksen', 'Geólogo'],
+];
+document.getElementById('crew').innerHTML = CREW.map(([i, n, r]) =>
+  `<li><span class="av">${i}</span><span>${esc(n)}<span class="role">${esc(r)}</span><span class="tag"></span></span><span class="dot" title="a bordo"></span></li>`).join('');
+
+const clock = document.getElementById('clock');
+const delay = document.getElementById('delay');
+let lag = 12.4;
+function tickHud() {
+  const d = new Date();
+  clock.textContent = [d.getHours(), d.getMinutes(), d.getSeconds()].map(n => String(n).padStart(2, '0')).join(':');
+}
+let pressureOverride = null; // { start, rate, t0 }: presión que cae en directo
+const GAUGES = [
+  ['o2', 21, 0.15, 25, v => v.toFixed(1).replace('.', ',') + ' %'],
+  ['p', 101, 0.6, 110, v => Math.round(v) + ' kPa'],
+  ['e', 78, 1.5, 100, v => Math.round(v) + ' %'],
+  ['c', 0.4, 0.05, 2.5, v => v.toFixed(1).replace('.', ',') + ' %'],
+  ['t', -63, 1.2, -165, v => '−' + Math.abs(Math.round(v)) + ' °C'],
+];
+function jitter() {
+  for (const [id, base, amp, max, fmt] of GAUGES) {
+    let v = base + (Math.random() * 2 - 1) * amp;
+    if (id === 'p' && pressureOverride) {
+      const o = pressureOverride;
+      v = Math.max(50, o.start - o.rate * (Date.now() - o.t0) / 60000);
+    }
+    document.getElementById('g-' + id).textContent = fmt(v);
+    document.getElementById('m-' + id).style.width = Math.min(100, Math.abs(v / max) * 100) + '%';
+  }
+  lag = Math.min(24, Math.max(4, lag + (Math.random() - 0.5) * 0.2));
+  delay.textContent = lag.toFixed(1).replace('.', ',') + ' min';
+}
+tickHud(); jitter();
+setInterval(tickHud, 1000);
+setInterval(jitter, 3000);
+
+// ---------- Reacciones del HUD a cada respuesta ----------
+const timers = new Set();
+const crewEls = () => [...document.querySelectorAll('#crew li')];
+
+function sectionLine(answer, name) {
+  const m = answer.match(new RegExp(`^\\s*\\**${name}\\**\\s*:\\s*(.*)$`, 'mi'));
+  return m ? m[1] : '';
+}
+
+function hudReact(el, answer) {
+  const estado = sectionLine(answer, 'ESTADO');
+  const sev = estado ? severity(estado) : '';
+  // 1) Alerta global
+  document.body.classList.remove('alert-rojo', 'alert-ambar');
+  document.querySelectorAll('.gauge.crit').forEach(g => g.classList.remove('crit'));
+  pressureOverride = null;
+  if (!el) { timers.forEach(clearInterval); timers.clear(); crewEls().forEach(li => li.classList.remove('active')); return; }
+  if (sev === 'rojo' || sev === 'ambar') {
+    document.body.classList.add('alert-' + sev);
+    document.getElementById('alert-level').textContent = sev === 'rojo' ? 'ALERTA ROJA' : 'ALERTA ÁMBAR';
+    document.getElementById('alert-text').textContent = estado.split(/\.\s/)[0].replace(/\[[^\]]*\]/g, '').trim();
+  }
+  const affected = [];
+  if (/presi[oó]n|brecha|fuga/i.test(estado)) affected.push('p');
+  if (/ox[ií]geno|gox/i.test(estado)) affected.push('o2');
+  if (/incendio|fuego|humo/i.test(estado)) affected.push('c', 't');
+  affected.forEach(id => document.getElementById('gw-' + id).classList.add('crit'));
+  const pm = answer.match(/\((\d+(?:,\d+)?) - 50\) \/ (\d+(?:,\d+)?)/);
+  if (pm) pressureOverride = { start: parseFloat(pm[1].replace(',', '.')), rate: parseFloat(pm[2].replace(',', '.')), t0: Date.now() };
+
+  // 2) Cuenta atrás si TIEMPO trae un resultado "= N minutos/horas/días"
+  const tiempo = sectionLine(answer, 'TIEMPO');
+  const tm = [...tiempo.matchAll(/=\s*(\d+(?:,\d+)?)\s*(minutos|horas|d[ií]as)/gi)].pop();
+  const cell = [...el.querySelectorAll('.sec-name')].find(n => n.textContent === 'TIEMPO');
+  if (tm && cell) {
+    const qty = parseFloat(tm[1].replace(',', '.'));
+    const unit = tm[2].toLowerCase();
+    const C = 2 * Math.PI * 40;
+    const box = document.createElement('div');
+    box.className = 'timer ' + sev;
+    box.innerHTML = `<svg viewBox="0 0 96 96"><circle class="track" cx="48" cy="48" r="40"/><circle class="arc" cx="48" cy="48" r="40" stroke-dasharray="${C}" stroke-dashoffset="0"/></svg>
+      <div><div class="val"></div><div class="lab"></div></div>`;
+    cell.nextElementSibling.appendChild(box);
+    const val = box.querySelector('.val'), lab = box.querySelector('.lab'), arc = box.querySelector('.arc');
+    if (unit === 'minutos') {
+      const total = Math.round(qty * 60), t0 = Date.now();
+      lab.textContent = 'HASTA 50 kPa · CUENTA ATRÁS';
+      const tick = () => {
+        const left = Math.max(0, total - Math.floor((Date.now() - t0) / 1000));
+        val.textContent = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
+        arc.style.strokeDashoffset = C * (1 - left / total);
+        box.classList.toggle('urgent', left < 600);
+        if (!left) { clearInterval(id); timers.delete(id); }
+      };
+      const id = setInterval(tick, 1000); timers.add(id); tick();
+    } else {
+      val.textContent = `${String(qty).replace('.', ',')} ${unit.toUpperCase()}`;
+      lab.textContent = 'PLAZO DISPONIBLE';
+      arc.style.strokeDashoffset = C * 0.5;
+    }
+  }
+
+  // 3) Tripulante asignado
+  const asignado = sectionLine(answer, 'ASIGNADO');
+  let first = true;
+  crewEls().forEach((li, i) => {
+    const hit = asignado && asignado.includes(CREW[i][1]);
+    li.classList.toggle('active', !!hit);
+    if (hit) {
+      const pos = asignado.indexOf(CREW[i][1]);
+      li.querySelector('.tag').textContent = /responsable/i.test(asignado.slice(pos, pos + 40)) ? 'RESPONSABLE' : 'APOYO';
+    }
+  });
+}
+document.getElementById('alert-ack').addEventListener('click', () => document.body.classList.remove('alert-rojo', 'alert-ambar'));
+
+// ---------- Secuencia de arranque ----------
+(function boot() {
+  const box = document.getElementById('boot');
+  const lines = document.getElementById('boot-lines');
+  const prog = document.getElementById('boot-prog');
+  const steps = [
+    ['ARES-1 · SISTEMA DE A BORDO', ''],
+    ['Soporte vital ..................... ', 'OK'],
+    ['Generador de oxígeno GOX-1 ........ ', 'OK'],
+    ['Presión de módulos ................ ', 'OK'],
+    ['Enlace con la Tierra .............. ', 'OK'],
+    ['Base de conocimiento MAN·P·MED·BASE ', 'OK'],
+    ['Bitácoras hasta 2061-04-07 ........ ', 'OK'],
+  ];
+  let done = false;
+  const finish = () => {
+    if (done) return; done = true;
+    box.classList.add('off');
+    document.body.classList.remove('booting');
+    document.body.classList.add('booted');
+    setTimeout(() => box.remove(), 600);
+    input.focus();
+  };
+  box.addEventListener('click', finish);
+  addEventListener('keydown', finish, { once: true });
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return finish();
+  lines.innerHTML = steps.map(([t, ok]) => `<div class="l">${esc(t)}<span class="ok">${ok}</span></div>`).join('') + '<div class="l big">ARES EN LÍNEA</div>';
+  const els = [...lines.children];
+  els.forEach((l, i) => setTimeout(() => { l.classList.add('on'); prog.style.width = ((i + 1) / els.length * 100) + '%'; }, 180 + i * 230));
+  setTimeout(finish, 180 + els.length * 230 + 700);
+})();
+</script>
+</body>
+</html>
