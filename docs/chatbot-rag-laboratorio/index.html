@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>Asistente del laboratorio</title>
+<style>
+  body { font: 16px system-ui; max-width: 650px; margin: 40px auto; padding: 10px; }
+  #chat { border: 1px solid #bbb; height: 320px; overflow: auto; padding: 12px; }
+  #chat p { background: #eee; padding: 10px; border-radius: 8px; }
+  #chat .yo { background: #dcecff; }
+  form { display: flex; gap: 8px; margin-top: 12px; }
+  input { flex: 1; padding: 10px; } button { padding: 10px; }
+</style>
+<h1>Asistente del laboratorio de IA</h1>
+<div id="chat"></div>
+<form id="formulario">
+  <input id="pregunta" placeholder="Escribe tu pregunta" required>
+  <button>Enviar</button>
+</form>
+<script>
+  const chat = document.querySelector('#chat');
+  const campo = document.querySelector('#pregunta');
+  function mostrar(texto, clase = '') {
+    const p = document.createElement('p');
+    p.textContent = texto; p.className = clase;
+    chat.append(p); chat.scrollTop = chat.scrollHeight;
+  }
+  document.querySelector('#formulario').onsubmit = async e => {
+    e.preventDefault();
+    const pregunta = campo.value;
+    mostrar('Tú: ' + pregunta, 'yo'); campo.value = '';
+    try {
+      const r = await fetch('/preguntar', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pregunta })
+      });
+      const datos = await r.json();
+      mostrar('Asistente: ' + (datos.respuesta || datos.error));
+    } catch { mostrar('Error de conexión con el servidor'); }
+  };
+</script>
+</html>
