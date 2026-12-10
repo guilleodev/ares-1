@@ -40,6 +40,11 @@ services:
       RAG_HYBRID_BM25_WEIGHT: "0.5"
       RAG_TOP_K: "10"
       RAG_TOP_K_RERANKER: "10"
+      # Sin llamadas extra al modelo: cada una añade decenas de segundos
+      ENABLE_RETRIEVAL_QUERY_GENERATION: "false"
+      ENABLE_FOLLOW_UP_GENERATION: "false"
+      ENABLE_TITLE_GENERATION: "false"
+      ENABLE_TAGS_GENERATION: "false"
 
   # Tarea puntual, no se levanta con "up": docker compose run --rm configurar
   configurar:
