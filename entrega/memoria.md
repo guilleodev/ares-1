@@ -21,7 +21,7 @@ Documentar ARES-1, una base marciana ficticia, y preparar una IA de a bordo que 
 - Con `Qwen3.5-4B-Q4_K_M.gguf` en TextGen y una GPU de portátil de 8 GB, la pregunta «El GOX-1 se ha parado» empezó a responderse en unos 4 s; la primera frase sonó a los 5 s y la respuesta completa tardó 22 s (medido con `voz/medir.js`).
 - La prueba de voz sin micrófono (`configurar-voz`) genera una frase con Kokoro y Whisper la transcribe correctamente.
 
-Limitaciones: con modelos pequeños, ARES a veces da explicaciones confusas aunque llegue al dato correcto, y puede citar fragmentos poco relacionados con la pregunta. El modelo de 9B de las capturas responde mejor, pero es más lento para conversar por voz.
+Limitaciones: con modelos pequeños, ARES a veces da explicaciones confusas aunque llegue al dato correcto, y puede citar fragmentos poco relacionados con la pregunta. El modelo de 9B de las primeras capturas responde mejor, pero es más lento para conversar por voz.
 
 ## Trabajo pendiente
 
@@ -43,3 +43,8 @@ Están en [capturas/](capturas/):
 | `openwebui_modelo_ares.png` | Configuración del modelo ARES: modelo base, prompt y colección. |
 | `openwebui_chat_modelo.png` | Primera prueba de chat con el modelo desde Open WebUI. |
 | `api_consulta_script.png` | Consulta a ARES por la API de Open WebUI con las fuentes recuperadas. |
+| `app_brecha.png` | Consola de a bordo: brecha de presión en el invernadero, con el cálculo del tiempo y la asignación. |
+| `app_bomba.png` | Consola de a bordo: fallo de la bomba del GOX-1 sin repuesto. |
+| `app_aiko.png` | Consola de a bordo: consulta médica teniendo en cuenta el asma de Aiko. |
+| `app_nils.png` | Consola de a bordo: prohibición de salir al exterior con mareos. |
+| `app_contrasena.png` | Consola de a bordo: ARES reconoce que un dato no está en la base. |
