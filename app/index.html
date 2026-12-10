@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARES-1 · Consola de a bordo</title>
+<style>
+  :root {
+    --bg: #0b0f0e;
+    --panel: #111816;
+    --line: #1f2b28;
+    --text: #cfe9df;
+    --dim: #6f8c83;
+    --accent: #f08a4b;   /* óxido marciano */
+    --green: #4fd18b;
+    --amber: #f2b33d;
+    --red: #ff5a52;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--text); font-family: var(--mono); font-size: 15px;
+    display: flex; flex-direction: column;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 14px 24px; border-bottom: 1px solid var(--line); background: var(--panel);
+  }
+  header h1 { margin: 0; font-size: 16px; letter-spacing: .12em; color: var(--accent); }
+  header .meta { color: var(--dim); font-size: 12px; text-align: right; line-height: 1.5; }
+  .badge { display: inline-block; padding: 1px 8px; border: 1px solid currentColor; border-radius: 3px; }
+  .badge.mock { color: var(--amber); }
+  .badge.live { color: var(--green); }
+
+  main { flex: 1; overflow-y: auto; padding: 24px; }
+  .log { max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+
+  .msg { border: 1px solid var(--line); border-radius: 4px; background: var(--panel); }
+  .msg .who { padding: 6px 14px; font-size: 11px; letter-spacing: .1em; color: var(--dim); border-bottom: 1px solid var(--line); }
+  .msg .body { padding: 12px 14px; white-space: pre-wrap; line-height: 1.55; }
+  .msg.user { border-color: #2a3a36; }
+  .msg.user .who { color: var(--text); }
+  .msg.ares .who { color: var(--accent); }
+  .msg.error .who, .msg.error .body { color: var(--red); }
+
+  .sections { display: grid; grid-template-columns: 130px 1fr; }
+  .sec-name, .sec-text { padding: 10px 14px; border-top: 1px solid var(--line); }
+  .sections > :nth-child(1), .sections > :nth-child(2) { border-top: 0; }
+  .sec-name { color: var(--accent); font-size: 12px; letter-spacing: .08em; }
+  .sec-text { white-space: pre-wrap; line-height: 1.55; }
+  .sec-text.verde { color: var(--green); }
+  .sec-text.ambar { color: var(--amber); }
+  .sec-text.rojo { color: var(--red); }
+
+  .cite { color: var(--accent); }
+  .sources { padding: 8px 14px 12px; border-top: 1px dashed var(--line); font-size: 12px; color: var(--dim); }
+  .sources .chip { display: inline-block; margin: 4px 6px 0 0; padding: 2px 8px; border: 1px solid var(--line); border-radius: 3px; color: var(--text); }
+  .sources .chip.code { color: var(--accent); border-color: #4a3022; }
+
+  .thinking .body::after { content: "▌"; animation: blink 1s steps(1) infinite; color: var(--accent); }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .examples { max-width: 900px; margin: 0 auto 18px; color: var(--dim); font-size: 13px; }
+  .examples button {
+    font: inherit; color: var(--text); background: transparent; border: 1px solid var(--line);
+    border-radius: 3px; padding: 4px 10px; margin: 6px 6px 0 0; cursor: pointer;
+  }
+  .examples button:hover { border-color: var(--accent); }
+
+  form { border-top: 1px solid var(--line); background: var(--panel); padding: 14px 24px; }
+  .bar { max-width: 900px; margin: 0 auto; display: flex; gap: 10px; align-items: flex-end; }
+  .prompt { color: var(--accent); padding-bottom: 9px; }
+  textarea {
+    flex: 1; resize: none; min-height: 40px; max-height: 160px; padding: 9px 12px;
+    font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 3px;
+  }
+  textarea:focus { outline: none; border-color: var(--accent); }
+  button.send {
+    font: inherit; padding: 9px 16px; border: 1px solid var(--accent); border-radius: 3px;
+    background: var(--accent); color: #1a0e07; cursor: pointer; font-weight: 600;
+  }
+  button.send:disabled { opacity: .5; cursor: default; }
+  button.reset { font: inherit; font-size: 12px; color: var(--dim); background: none; border: 0; cursor: pointer; text-decoration: underline; }
+</style>
+</head>
+<body>
+<header>
+  <h1>ARES-1 · CONSOLA DE A BORDO</h1>
+  <div class="meta">
+    Arcadia Planitia, Marte · Sol de misión: 10/04/2061<br>
+    <span id="mode" class="badge">conectando…</span> <span id="model"></span>
+  </div>
+</header>
+
+<main id="scroll">
+  <div class="examples" id="examples">
+    Consultas rápidas:
+    <div>
+      <button type="button">El GOX-1 se ha parado. ¿Qué hacemos?</button>
+      <button type="button">¿Cuántos filtros FIL-C3 quedan?</button>
+      <button type="button">Hay una brecha de presión en el módulo de habitabilidad.</button>
+      <button type="button">¿Quién responde a un incendio si Marcos está de baja?</button>
+    </div>
+  </div>
+  <div class="log" id="log"></div>
+</main>
+
+<form id="form">
+  <div class="bar">
+    <span class="prompt">&gt;</span>
+    <textarea id="input" rows="1" placeholder="Escribe a ARES… (Enter para enviar, Mayús+Enter para salto de línea)"></textarea>
+    <button class="send" id="send" type="submit">ENVIAR</button>
+  </div>
+  <div class="bar" style="justify-content:flex-end;margin-top:6px">
+    <button class="reset" id="reset" type="button">Nueva conversación</button>
+  </div>
+</form>
+
+<script>
+const log = document.getElementById('log');
+const scroll = document.getElementById('scroll');
+const form = document.getElementById('form');
+const input = document.getElementById('input');
+const sendBtn = document.getElementById('send');
+let history = [];
+
+const SECTIONS = ['ESTADO', 'TIEMPO', 'PROTOCOLO', 'REPUESTOS', 'ASIGNADO', 'FUENTES'];
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// Resalta citas tipo [P-02], [MAN-01], [Bitácora 2061-04-07]
+function highlight(text) {
+  return esc(text).replace(/\[[^\]\n]{2,40}\]/g, m => `<span class="cite">${m}</span>`);
+}
+
+// Códigos citados en el texto
+function citedCodes(text) {
+  const found = text.match(/\[[^\]\n]{2,40}\]/g) || [];
+  return [...new Set(found.map(c => c.slice(1, -1).trim()))];
+}
+
+// Divide la respuesta en las secciones del formato de emergencia, si las tiene
+function parseSections(text) {
+  const re = new RegExp(`^\\s*\\**(${SECTIONS.join('|')})\\**\\s*:`, 'gm');
+  const hits = [...text.matchAll(re)];
+  if (hits.length < 3) return null;
+  const out = { before: text.slice(0, hits[0].index).trim(), parts: [] };
+  hits.forEach((h, i) => {
+    const end = i + 1 < hits.length ? hits[i + 1].index : text.length;
+    out.parts.push({ name: h[1], text: text.slice(h.index + h[0].length, end).trim() });
+  });
+  return out;
+}
+
+function severity(text) {
+  const t = text.toLowerCase();
+  if (/\brojo\b/.test(t)) return 'rojo';
+  if (/\b[áa]mbar\b/.test(t)) return 'ambar';
+  if (/\bverde\b/.test(t)) return 'verde';
+  return '';
+}
+
+function addMessage(kind, label, html) {
+  const el = document.createElement('div');
+  el.className = `msg ${kind}`;
+  el.innerHTML = `<div class="who">${esc(label)}</div>${html}`;
+  log.appendChild(el);
+  scroll.scrollTop = scroll.scrollHeight;
+  return el;
+}
+
+function renderAnswer(answer, sources) {
+  const parsed = parseSections(answer);
+  let html = '';
+  if (parsed) {
+    if (parsed.before) html += `<div class="body">${highlight(parsed.before)}</div>`;
+    html += '<div class="sections">';
+    for (const p of parsed.parts) {
+      // La pregunta de confirmación final suele ir tras FUENTES: se muestra aparte
+      let txt = p.text, tail = '';
+      if (p.name === 'FUENTES') {
+        const lines = txt.split('\n');
+        txt = lines.shift();
+        tail = lines.join('\n').trim();
+      }
+      const cls = p.name === 'ESTADO' ? severity(txt) : '';
+      html += `<div class="sec-name">${p.name}</div><div class="sec-text ${cls}">${highlight(txt)}</div>`;
+      if (tail) parsed.after = tail;
+    }
+    html += '</div>';
+    if (parsed.after) html += `<div class="body">${highlight(parsed.after)}</div>`;
+  } else {
+    html += `<div class="body">${highlight(answer)}</div>`;
+  }
+
+  const codes = citedCodes(answer);
+  if (codes.length || sources.length) {
+    html += '<div class="sources">Fuentes citadas:<br>';
+    html += codes.map(c => `<span class="chip code">${esc(c)}</span>`).join('');
+    if (sources.length) {
+      html += '<br>Documentos recuperados:<br>';
+      html += sources.map(s => `<span class="chip">${esc(s)}</span>`).join('');
+    }
+    html += '</div>';
+  }
+  return html;
+}
+
+async function ask(question) {
+  question = question.trim();
+  if (!question) return;
+  document.getElementById('examples').style.display = 'none';
+  addMessage('user', 'TRIPULACIÓN', `<div class="body">${esc(question)}</div>`);
+  history.push({ role: 'user', content: question });
+
+  sendBtn.disabled = true;
+  const pending = addMessage('ares thinking', 'ARES', '<div class="body">Consultando la base de conocimiento </div>');
+  try {
+    const r = await fetch('/api/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: history }),
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || `Error ${r.status}`);
+    history.push({ role: 'assistant', content: data.answer });
+    pending.className = 'msg ares';
+    pending.innerHTML = `<div class="who">ARES</div>${renderAnswer(data.answer, data.sources || [])}`;
+  } catch (err) {
+    history.pop();
+    pending.className = 'msg error';
+    pending.innerHTML = `<div class="who">ERROR DE ENLACE</div><div class="body">${esc(err.message)}</div>`;
+  } finally {
+    sendBtn.disabled = false;
+    input.focus();
+    scroll.scrollTop = scroll.scrollHeight;
+  }
+}
+
+form.addEventListener('submit', e => {
+  e.preventDefault();
+  const q = input.value;
+  input.value = '';
+  input.style.height = '';
+  ask(q);
+});
+input.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
+});
+input.addEventListener('input', () => {
+  input.style.height = 'auto';
+  input.style.height = input.scrollHeight + 'px';
+});
+document.querySelectorAll('#examples button').forEach(b => b.addEventListener('click', () => ask(b.textContent)));
+document.getElementById('reset').addEventListener('click', () => {
+  history = [];
+  log.innerHTML = '';
+  document.getElementById('examples').style.display = '';
+});
+
+fetch('/api/config').then(r => r.json()).then(c => {
+  const mode = document.getElementById('mode');
+  mode.textContent = c.mock ? 'MODO SIMULADO' : 'ENLACE OPEN WEBUI';
+  mode.className = 'badge ' + (c.mock ? 'mock' : 'live');
+  document.getElementById('model').textContent = `modelo: ${c.model}`;
+}).catch(() => {});
+input.focus();
+</script>
+</body>
+</html>
